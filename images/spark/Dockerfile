@@ -34,5 +34,10 @@ COPY --from=dependencies /build/jars/hadoop-aws-3.5.0.jar /opt/spark/jars/
 COPY --from=dependencies /build/jars/bundle-2.35.4.jar /opt/spark/jars/
 COPY --from=dependencies /build/jars/analyticsaccelerator-s3-1.3.1.jar /opt/spark/jars/
 COPY --from=dependencies /build/jars/wildfly-openssl-2.2.5.Final.jar /opt/spark/jars/
+# Spark Structured Streaming Kafka Connector
+COPY --from=dependencies /build/jars/spark-sql-kafka-0-10_2.13-4.2.0.jar /opt/spark/jars/
+COPY --from=dependencies /build/jars/spark-token-provider-kafka-0-10_2.13-4.2.0.jar /opt/spark/jars/
+COPY --from=dependencies /build/jars/kafka-clients-3.9.2.jar /opt/spark/jars/
+COPY --from=dependencies /build/jars/commons-pool2-2.13.1.jar /opt/spark/jars/
 
 USER spark

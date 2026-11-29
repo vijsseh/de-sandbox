@@ -1,4 +1,8 @@
 import os
+import re
+
+def validate_username(username):
+    return re.fullmatch(r"[a-z][a-z0-9]*", username) is not None
 
 c = get_config()
 
@@ -29,8 +33,10 @@ c.Authenticator.admin_users = {"admin"}
 # Новые пользователи должны пройти проверку NativeAuthenticator
 c.Authenticator.allow_all = True
 c.Authenticator.allow_existing_users = False
+c.Authenticator.auto_login = False
 
 # Регистрация доступна, но требуется подтверждение
+c.NativeAuthenticator.username_pattern = r"^[a-z][a-z0-9]*$"
 c.NativeAuthenticator.enable_signup = True
 c.NativeAuthenticator.open_signup = False
 
@@ -38,9 +44,10 @@ c.NativeAuthenticator.open_signup = False
 c.NativeAuthenticator.minimum_password_length = 12
 c.NativeAuthenticator.allowed_failed_logins = 5
 c.NativeAuthenticator.seconds_before_next_try = 600
-# c.Authenticator.allowed_users = {
-#     "admin",
-# }
+
+
+
+
 
 c.Authenticator.admin_users = {"admin"}
 
@@ -50,7 +57,7 @@ c.Authenticator.admin_users = {"admin"}
 
 c.JupyterHub.spawner_class = "dockerspawner.DockerSpawner"
 
-c.DockerSpawner.image = "de-student:s3a"
+c.DockerSpawner.image = "de-student:test"
 
 c.DockerSpawner.network_name = "de-sandbox-net"
 c.DockerSpawner.use_internal_ip = True
@@ -58,7 +65,7 @@ c.DockerSpawner.use_internal_ip = True
 c.DockerSpawner.name_template = "de-{username}"
 
 c.DockerSpawner.environment = {
-    "SPARK_LOCAL_HOSTNAME": lambda spawner: spawner.name,
+    "SPARK_LOCAL_HOSTNAME": lambda spawner: f"de-{spawner.user.name}"
 }
 
 # Удаляем контейнер после остановки,
