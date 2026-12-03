@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate:
+    name: Validate project
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check Git formatting
+        run: git diff --check origin/main...HEAD
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      - name: Check Python syntax
+        run: |
+          for dir in jupyterhub images airflow; do
+            if [ -d "$dir" ]; then
+              python -m compileall -q "$dir"
+            fi
+          done
+
+  create-pr:
+    name: Create Pull Request
+    needs: validate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Create PR from dev to main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          EXISTING_PR=$(gh pr list \
+            --head dev \
+            --base main \
+            --state open \
+            --json number \
+            --jq '.[0].number')
+
+          if [ -n "$EXISTING_PR" ]; then
+            echo "PR #$EXISTING_PR already exists"
+          else
+            gh pr create \
+              --head dev \
+              --base main \
+              --title "Merge dev into main" \
+              --body "Automatic pull request after successful CI."
+          fi
