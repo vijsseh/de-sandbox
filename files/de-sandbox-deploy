@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec 9>/run/de-sandbox-deploy.lock
+flock -n 9 || {
+    echo "Another deployment is running"
+    exit 1
+}
+
+cd /opt/de-sandbox
+
+echo "=== Updating main ==="
+git fetch origin main
+git checkout main
+git pull --ff-only origin main
+
+echo "=== Validating Docker Compose ==="
+docker compose config --quiet
+
+echo "=== Building student image ==="
+docker build \
+    -t de-student:test \
+    -f images/student/Dockerfile \
+    .
+
+echo "=== Updating services ==="
+docker compose up -d --build
+
+echo "=== Current containers ==="
+docker compose ps
+
+echo "=== Deployed commit ==="
+git rev-parse --short HEAD
