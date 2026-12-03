@@ -6,9 +6,13 @@ x-airflow-common: &airflow-common
   environment: &airflow-common-environment
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-db:5432/airflow
+    AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Run python3 scripts/init-env.py}
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN_CMD: python /opt/airflow/scripts/database_url.py
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?Run python3 scripts/init-env.py}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:?Run python3 scripts/init-env.py}
     AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
   volumes:
+    - ./airflow/scripts:/opt/airflow/scripts:ro
     - ./airflow/dags:/opt/airflow/dags
     - ./airflow/plugins:/opt/airflow/plugins
     - airflow_logs:/opt/airflow/logs
@@ -16,6 +20,13 @@ x-airflow-common: &airflow-common
     - de-network
 
 services:
+  student-image:
+    profiles: [images]
+    build:
+      context: .
+      dockerfile: images/student/Dockerfile
+    image: de-student:test
+
   hub:
     build:
       context: .
@@ -111,7 +122,7 @@ services:
       - de-network
 
   kafka-ui:
-    image: ghcr.io/kafbat/kafka-ui:latest
+    image: ghcr.io/kafbat/kafka-ui@sha256:c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1
     container_name: de-kafka-ui
     restart: unless-stopped
 
@@ -135,7 +146,7 @@ services:
 
     environment:
       POSTGRES_USER: airflow
-      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Run python3 scripts/init-env.py}
       POSTGRES_DB: airflow
 
     volumes:
@@ -160,7 +171,7 @@ services:
     environment:
       <<: *airflow-common-environment
       AIRFLOW_ADMIN_USERNAME: ${AIRFLOW_ADMIN_USERNAME:-admin}
-      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?Run python3 scripts/init-env.py}
       AIRFLOW_ADMIN_EMAIL: ${AIRFLOW_ADMIN_EMAIL:-admin@example.com}
 
     command:
@@ -169,13 +180,7 @@ services:
       - |
         set -e
         airflow db migrate
-        airflow users create \
-          --role Admin \
-          --username "$${AIRFLOW_ADMIN_USERNAME}" \
-          --password "$${AIRFLOW_ADMIN_PASSWORD}" \
-          --firstname Local \
-          --lastname Admin \
-          --email "$${AIRFLOW_ADMIN_EMAIL}" || true
+        python /opt/airflow/scripts/init_admin.py
 
     depends_on:
       airflow-db:

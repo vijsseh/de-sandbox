@@ -1,16 +1,16 @@
 server {
     listen 80;
-    server_name dataengineerlab.online;
+    server_name {{ sandbox_domain }};
 
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl;
-    server_name dataengineerlab.online;
+    server_name {{ sandbox_domain }};
 
-    ssl_certificate /etc/letsencrypt/live/dataengineerlab.online/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/dataengineerlab.online/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/{{ sandbox_domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ sandbox_domain }}/privkey.pem;
 
     include /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
