@@ -25,3 +25,10 @@ target/
 
 # Downloaded dependencies
 spark/dependencies/vendor/  
+
+# Airflow
+airflow/logs/
+airflow/.env
+
+# Ansible
+ansible/inventory.ini

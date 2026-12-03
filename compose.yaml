@@ -1,3 +1,20 @@
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: images/airflow/Dockerfile
+  image: de-airflow:local
+  environment: &airflow-common-environment
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-db:5432/airflow
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/plugins:/opt/airflow/plugins
+    - airflow_logs:/opt/airflow/logs
+  networks:
+    - de-network
+
 services:
   hub:
     build:
@@ -26,26 +43,6 @@ services:
       - de-network
 
     restart: unless-stopped
-
-  student-image:
-    profiles:
-      - images
-
-    build:
-      context: .
-      dockerfile: images/student/Dockerfile
-
-    image: de-student:test
-
-  spark-image:
-    profiles:
-      - images
-
-    build:
-      context: .
-      dockerfile: images/spark/Dockerfile
-
-    image: de-spark:s3a
 
   nginx:
     image: nginx:1.28.0-alpine
@@ -130,9 +127,108 @@ services:
 
     depends_on:
       - kafka
+
+  airflow-db:
+    image: postgres:16-alpine
+    container_name: de-airflow-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_DB: airflow
+
+    volumes:
+      - airflow_db_data:/var/lib/postgresql/data
+
+    networks:
+      - de-network
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U airflow -d airflow
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: de-airflow-init
+    restart: "no"
+
+    environment:
+      <<: *airflow-common-environment
+      AIRFLOW_ADMIN_USERNAME: ${AIRFLOW_ADMIN_USERNAME:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-admin}
+      AIRFLOW_ADMIN_EMAIL: ${AIRFLOW_ADMIN_EMAIL:-admin@example.com}
+
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        airflow db migrate
+        airflow users create \
+          --role Admin \
+          --username "$${AIRFLOW_ADMIN_USERNAME}" \
+          --password "$${AIRFLOW_ADMIN_PASSWORD}" \
+          --firstname Local \
+          --lastname Admin \
+          --email "$${AIRFLOW_ADMIN_EMAIL}" || true
+
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: de-airflow-webserver
+    command: webserver
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:8090:8080"
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - http://localhost:8080/health
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: de-airflow-scheduler
+    command: scheduler
+    restart: unless-stopped
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
 volumes:
   hub_data:
   kafka_data:
+  airflow_db_data:
+  airflow_logs:
 networks:
   de-network:
     name: de-sandbox-net
