@@ -43,8 +43,7 @@ COPY --from=dependencies /build/jars/spark-sql-kafka-0-10_2.13-4.2.0.jar /usr/lo
 COPY --from=dependencies /build/jars/spark-token-provider-kafka-0-10_2.13-4.2.0.jar /usr/local/spark/jars/
 COPY --from=dependencies /build/jars/kafka-clients-3.9.2.jar /usr/local/spark/jars/
 COPY --from=dependencies /build/jars/commons-pool2-2.13.1.jar /usr/local/spark/jars/
-# COPY --chown=${NB_UID}:${NB_GID} ./jupyterhub/lessons/ /home/jovyan/work/lessons/
-# CMD ["mkdir", "/home/jovyan/work/lessons"]
+COPY --chown=${NB_UID}:${NB_GID} jupyterhub/lessons/ /opt/lessons/
 
 
 USER ${NB_UID}

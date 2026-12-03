@@ -1,0 +1,16 @@
+---
+- name: Install deployment settings
+  ansible.builtin.template:
+    src: templates/de-sandbox-deploy.conf.j2
+    dest: /etc/de-sandbox-deploy.conf
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Install deployment script
+  ansible.builtin.copy:
+    src: files/de-sandbox-deploy
+    dest: /usr/local/sbin/de-sandbox-deploy
+    owner: root
+    group: root
+    mode: '0755'

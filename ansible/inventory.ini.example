@@ -1,2 +1,5 @@
 [de_servers]
 production ansible_host=EXAMPLE-IP ansible_user=EXAMPLE-USER
+
+[de_servers:vars]
+letsencrypt_email=admin@example.com

@@ -1,0 +1,92 @@
+---
+- name: Configure HTTPS reverse proxy
+  hosts: de_servers
+  become: true
+  tasks:
+    - name: Validate certificate settings
+      ansible.builtin.assert:
+        that:
+          - (letsencrypt_email | default('')) is match('^[^@\s]+@[^@\s]+\.[^@\s]+$')
+          - sandbox_domain is match('^[a-zA-Z0-9][a-zA-Z0-9.-]+$')
+        fail_msg: Set sandbox_domain and letsencrypt_email in inventory or group_vars.
+
+    - name: Install Nginx and Certbot
+      ansible.builtin.apt:
+        name: [nginx, certbot, python3-certbot-nginx]
+        state: present
+        update_cache: true
+
+    - name: Check existing TLS certificate
+      ansible.builtin.stat:
+        path: '/etc/letsencrypt/live/{{ sandbox_domain }}/fullchain.pem'
+      register: tls_certificate
+
+    - name: Configure initial HTTP site
+      ansible.builtin.template:
+        src: templates/nginx-bootstrap.conf.j2
+        dest: '/etc/nginx/sites-available/{{ sandbox_domain }}'
+        owner: root
+        group: root
+        mode: '0644'
+      when: not tls_certificate.stat.exists
+      notify: Validate and reload Nginx
+
+    - name: Enable Nginx site
+      ansible.builtin.file:
+        src: '/etc/nginx/sites-available/{{ sandbox_domain }}'
+        dest: '/etc/nginx/sites-enabled/{{ sandbox_domain }}'
+        state: link
+      notify: Validate and reload Nginx
+
+    - name: Enable Nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Apply HTTP configuration before certificate issuance
+      ansible.builtin.meta: flush_handlers
+
+    - name: Obtain TLS certificate
+      ansible.builtin.command:
+        argv:
+          - certbot
+          - certonly
+          - --nginx
+          - --non-interactive
+          - --agree-tos
+          - --email
+          - '{{ letsencrypt_email }}'
+          - --cert-name
+          - '{{ sandbox_domain }}'
+          - -d
+          - '{{ sandbox_domain }}'
+        creates: '/etc/letsencrypt/live/{{ sandbox_domain }}/fullchain.pem'
+
+    - name: Configure HTTPS site
+      ansible.builtin.template:
+        src: templates/nginx-jupyterhub.conf.j2
+        dest: '/etc/nginx/sites-available/{{ sandbox_domain }}'
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+      notify: Validate and reload Nginx
+
+    - name: Enable automatic certificate renewal
+      ansible.builtin.systemd_service:
+        name: certbot.timer
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Validate Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      listen: Validate and reload Nginx
+
+    - name: Reload Nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+      listen: Validate and reload Nginx
