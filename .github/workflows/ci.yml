@@ -17,21 +17,21 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Checkout repository
-        uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Check Git formatting
         run: git diff --check origin/main...HEAD
 
+      - name: Generate temporary validation settings
+        run: python3 scripts/init-env.py
+
       - name: Validate Docker Compose
-        run: docker compose config --quiet
+        run: docker compose --profile images config --quiet
 
       - name: Check Python syntax
         run: |
-          for dir in jupyterhub images airflow; do
+          for dir in jupyterhub images airflow scripts; do
             if [ -d "$dir" ]; then
               python -m compileall -q "$dir"
             fi
