@@ -68,7 +68,7 @@
         msg:
           - "{{ docker_version.stdout }}"
           - "{{ compose_version.stdout }}"
-    
+
     - name: Clone Data Engineering Sandbox from GitHub
       ansible.builtin.git:
         repo: "https://github.com/vijsseh/de-sandbox"
@@ -80,7 +80,7 @@
       ansible.builtin.command:
         cmd: docker build -t de-student:test -f images/student/Dockerfile .
         chdir: /opt/de-sandbox
-    
+
     - name: Start Data Engineering Sandbox
       ansible.builtin.command:
         cmd: docker compose up -d --build
