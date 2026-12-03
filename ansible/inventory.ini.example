@@ -1,0 +1,2 @@
+[de_servers]
+production ansible_host=EXAMPLE-IP ansible_user=EXAMPLE-USER
