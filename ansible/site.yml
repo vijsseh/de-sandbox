@@ -1,4 +1,0 @@
----
-- ansible.builtin.import_playbook: bootstrap.yml
-- ansible.builtin.import_playbook: proxy.yml
-- ansible.builtin.import_playbook: deploy.yml

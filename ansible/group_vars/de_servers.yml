@@ -1,8 +1,0 @@
----
-sandbox_domain: dataengineerlab.online
-sandbox_install_dir: /opt/de-sandbox
-sandbox_repository: https://github.com/vijsseh/de-sandbox
-sandbox_branch: main
-sandbox_deploy_user: de-admin
-sandbox_wait_timeout: 180
-# Define letsencrypt_email in inventory or host_vars before running proxy.yml.

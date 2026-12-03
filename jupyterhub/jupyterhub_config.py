@@ -1,3 +1,9 @@
+import os
+import re
+
+def validate_username(username):
+    return re.fullmatch(r"[a-z][a-z0-9]*", username) is not None
+
 c = get_config()
 
 # -------------------------
@@ -42,6 +48,8 @@ c.NativeAuthenticator.seconds_before_next_try = 600
 
 
 
+
+c.Authenticator.admin_users = {"admin"}
 
 # -------------------------
 # DockerSpawner
