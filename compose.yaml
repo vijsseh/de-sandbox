@@ -31,7 +31,8 @@ services:
 
     expose:
       - "8000"
-
+    ports:
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./jupyterhub/jupyterhub_config.py:/etc/jupyterhub/jupyterhub_config.py:ro
 
