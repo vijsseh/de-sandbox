@@ -25,6 +25,13 @@ jobs:
         run: git diff --check origin/main...HEAD
 
       - name: Validate Docker Compose
+        env:
+          AIRFLOW_DB_PASSWORD: ci-test-password
+          AIRFLOW_ADMIN_USERNAME: ci-admin
+          AIRFLOW_ADMIN_PASSWORD: ci-test-admin-password
+          AIRFLOW_ADMIN_EMAIL: ci@example.com
+          AIRFLOW_FERNET_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          AIRFLOW_WEBSERVER_SECRET_KEY: ci-test-secret-key
         run: docker compose config --quiet
 
       - name: Check Python syntax

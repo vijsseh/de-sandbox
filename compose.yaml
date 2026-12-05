@@ -3,12 +3,11 @@ x-airflow-common: &airflow-common
     context: .
     dockerfile: images/airflow/Dockerfile
   env_file:
-    - .env
   image: de-airflow:local
   environment: &airflow-common-environment
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-db:5432/airflow
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD is required}@airflow-db:5432/airflow
     AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
   volumes:
     - ./airflow/dags:/opt/airflow/dags
@@ -119,7 +118,7 @@ services:
 
     environment:
       POSTGRES_USER: airflow
-      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD is required}
       POSTGRES_DB: airflow
 
     volumes:
