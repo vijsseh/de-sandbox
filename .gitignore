@@ -32,3 +32,5 @@ airflow/.env
 
 # Ansible
 ansible/inventory.ini
+
+AGENTS.md
