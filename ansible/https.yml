@@ -1,0 +1,85 @@
+---
+- name: Configure HTTPS for JupyterHub
+  hosts: de_servers
+  become: true
+
+  tasks:
+    - name: Install Nginx and Certbot
+      ansible.builtin.apt:
+        name:
+          - nginx
+          - certbot
+          - python3-certbot-nginx
+        state: present
+        update_cache: true
+
+    - name: Check existing TLS certificate
+      ansible.builtin.stat:
+        path: /etc/letsencrypt/live/dataengineerlab.online/fullchain.pem
+      register: tls_certificate
+
+    - name: Configure initial HTTP site
+      ansible.builtin.template:
+        src: templates/nginx-bootstrap.conf.j2
+        dest: /etc/nginx/sites-available/dataengineerlab.online
+        owner: root
+        group: root
+        mode: "0644"
+      when: not tls_certificate.stat.exists
+
+    - name: Enable Nginx site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/dataengineerlab.online
+        dest: /etc/nginx/sites-enabled/dataengineerlab.online
+        state: link
+
+    - name: Start Nginx for certificate validation
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: started
+        enabled: true
+
+    - name: Reload initial HTTP configuration
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+      when: not tls_certificate.stat.exists
+
+    - name: Obtain Let's Encrypt certificate
+      ansible.builtin.command:
+        argv:
+          - certbot
+          - certonly
+          - --nginx
+          - --non-interactive
+          - --agree-tos
+          - --email
+          - "{{ letsencrypt_email }}"
+          - -d
+          - dataengineerlab.online
+      when: not tls_certificate.stat.exists
+
+    - name: Configure HTTPS for JupyterHub
+      ansible.builtin.template:
+        src: templates/nginx-jupyterhub.conf.j2
+        dest: /etc/nginx/sites-available/dataengineerlab.online
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+
+    - name: Validate Nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Reload Nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+        enabled: true
+
+    - name: Enable automatic certificate renewal
+      ansible.builtin.systemd_service:
+        name: certbot.timer
+        state: started
+        enabled: true

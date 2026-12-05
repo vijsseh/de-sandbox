@@ -1,0 +1,23 @@
+---
+- name: Configure deployment access
+  hosts: de_servers
+  become: true
+
+  tasks:
+    - name: Install deployment script
+      ansible.builtin.copy:
+        src: files/de-sandbox-deploy
+        dest: /usr/local/sbin/de-sandbox-deploy
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Allow de-admin to run deployment script without password
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/de-sandbox-deploy
+        owner: root
+        group: root
+        mode: "0440"
+        content: |
+          de-admin ALL=(root) NOPASSWD: /usr/local/sbin/de-sandbox-deploy
+        validate: /usr/sbin/visudo -cf %s
