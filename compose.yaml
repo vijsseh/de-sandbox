@@ -2,7 +2,6 @@ x-airflow-common: &airflow-common
   build:
     context: .
     dockerfile: images/airflow/Dockerfile
-  env_file:
   image: de-airflow:local
   environment: &airflow-common-environment
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
