@@ -6,14 +6,14 @@ x-airflow-common: &airflow-common
   environment: &airflow-common-environment
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:-airflow}@airflow-db:5432/airflow
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD is required}@airflow-db:5432/airflow
     AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
   volumes:
     - ./airflow/dags:/opt/airflow/dags
     - ./airflow/plugins:/opt/airflow/plugins
     - airflow_logs:/opt/airflow/logs
   networks:
-    - de-network
+    - database-network
 
 services:
   hub:
@@ -41,7 +41,7 @@ services:
       - hub_data:/srv/jupyterhub
 
     networks:
-      - de-network
+      - student-network
 
     restart: unless-stopped
   kafka-producer:
@@ -60,7 +60,7 @@ services:
       PRODUCER_INTERVAL: "1"
 
     networks:
-      - de-network
+      - student-network
 
     depends_on:
       - kafka
@@ -89,7 +89,8 @@ services:
       - kafka_data:/var/lib/kafka/data
 
     networks:
-      - de-network
+      - student-network
+      - admin-network
 
   kafka-ui:
     image: ghcr.io/kafbat/kafka-ui:latest
@@ -104,7 +105,7 @@ services:
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
 
     networks:
-      - de-network
+      - admin-network
 
     depends_on:
       - kafka
@@ -116,14 +117,14 @@ services:
 
     environment:
       POSTGRES_USER: airflow
-      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:-airflow}
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?AIRFLOW_DB_PASSWORD is required}
       POSTGRES_DB: airflow
 
     volumes:
       - airflow_db_data:/var/lib/postgresql/data
 
     networks:
-      - de-network
+      - database-network
 
     healthcheck:
       test:
@@ -211,6 +212,12 @@ volumes:
   airflow_db_data:
   airflow_logs:
 networks:
-  de-network:
+  student-network:
     name: de-sandbox-net
+    driver: bridge
+
+  admin-network:
+    driver: bridge
+
+  database-network:
     driver: bridge
