@@ -283,6 +283,10 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       KAFKA_EVENTS_TOPIC: ${KAFKA_EVENTS_TOPIC:-student-events}
       ADMIN_TOKEN: ${PORTAL_ADMIN_TOKEN:?PORTAL_ADMIN_TOKEN is required}
+      AIRFLOW_PROVISIONING_ENABLED: ${AIRFLOW_PROVISIONING_ENABLED:-false}
+      AIRFLOW_API_URL: ${AIRFLOW_API_URL:-https://airflow.dataengineerlab.online/api/v1}
+      AIRFLOW_ADMIN_USERNAME: ${PORTAL_AIRFLOW_ADMIN_USERNAME:-}
+      AIRFLOW_ADMIN_PASSWORD: ${PORTAL_AIRFLOW_ADMIN_PASSWORD:-}
     volumes:
       - portal_uploads:/app/uploads
     ports:

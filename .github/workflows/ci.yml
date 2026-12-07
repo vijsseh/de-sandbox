@@ -43,6 +43,9 @@ jobs:
           KAFKA_BOOTSTRAP_SERVERS: "1"
           KAFKA_EVENTS_TOPIC: "1"
           PORTAL_ADMIN_TOKEN: "1"
+          AIRFLOW_API_URL: https://airflow.dataengineerlab.online/api/v1
+          PORTAL_AIRFLOW_ADMIN_USERNAME: user-admin-name
+          PORTAL_AIRFLOW_ADMIN_PASSWORD: user-pass
         run: docker compose config --quiet
 
       - name: Check Python syntax
