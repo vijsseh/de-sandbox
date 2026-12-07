@@ -33,6 +33,10 @@ producer = Producer({
     "bootstrap.servers": BOOTSTRAP_SERVERS,
     "client.id": "de-sandbox-orders-producer",
     "acks": "all",
+    "security.protocol": os.getenv("KAFKA_SECURITY_PROTOCOL", "PLAINTEXT"),
+    "sasl.mechanisms": os.getenv("KAFKA_SASL_MECHANISMS", "PLAIN"),
+    "sasl.username": os.getenv("KAFKA_SASL_USERNAME", ""),
+    "sasl.password": os.getenv("KAFKA_SASL_PASSWORD", ""),
 })
 
 

@@ -86,9 +86,13 @@ services:
         max-file: "3"
 
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_BOOTSTRAP_SERVERS: SASL_PLAINTEXT://kafka:9092
       KAFKA_TOPIC: orders
       PRODUCER_INTERVAL: "1"
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISMS: PLAIN
+      KAFKA_SASL_USERNAME: producer
+      KAFKA_SASL_PASSWORD: ${KAFKA_PRODUCER_PASSWORD:?KAFKA_PRODUCER_PASSWORD is required}
 
     networks:
       - student-network
@@ -104,11 +108,24 @@ services:
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: "broker,controller"
-      KAFKA_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093"
-      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_LISTENERS: "SASL_PLAINTEXT://:9092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "SASL_PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "SASL_PLAINTEXT:SASL_PLAINTEXT,CONTROLLER:PLAINTEXT"
       KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
-      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "SASL_PLAINTEXT"
+      KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+      KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+      KAFKA_LISTENER_NAME_SASL_PLAINTEXT_PLAIN_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        username="admin"
+        password="${KAFKA_ADMIN_PASSWORD:?KAFKA_ADMIN_PASSWORD is required}"
+        user_admin="${KAFKA_ADMIN_PASSWORD:?KAFKA_ADMIN_PASSWORD is required}"
+        user_student-readonly="${KAFKA_READONLY_PASSWORD:?KAFKA_READONLY_PASSWORD is required}"
+        user_producer="${KAFKA_PRODUCER_PASSWORD:?KAFKA_PRODUCER_PASSWORD is required}"
+        user_portal="${KAFKA_PORTAL_PASSWORD:?KAFKA_PORTAL_PASSWORD is required}";
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+      KAFKA_SUPER_USERS: User:admin
       KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
 
       CLUSTER_ID: "4L6g3nShT-eMCtK--X86sw"
@@ -131,6 +148,20 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  kafka-acl-init:
+    image: apache/kafka:4.1.2
+    container_name: de-kafka-acl-init
+    restart: "no"
+    environment:
+      KAFKA_ADMIN_PASSWORD: ${KAFKA_ADMIN_PASSWORD:?KAFKA_ADMIN_PASSWORD is required}
+    volumes:
+      - ./kafka/init-acls.sh:/usr/local/bin/init-acls.sh:ro
+    entrypoint: ["/bin/bash", "/usr/local/bin/init-acls.sh"]
+    networks:
+      - admin-network
+    depends_on:
+      - kafka
+
   kafka-ui:
     image: ghcr.io/kafbat/kafka-ui:latest
     container_name: de-kafka-ui
@@ -141,7 +172,13 @@ services:
 
     environment:
       KAFKA_CLUSTERS_0_NAME: de-sandbox
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: SASL_PLAINTEXT://kafka:9092
+      KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_CLUSTERS_0_PROPERTIES_SASL_MECHANISM: PLAIN
+      KAFKA_CLUSTERS_0_PROPERTIES_SASL_JAAS_CONFIG: >-
+        org.apache.kafka.common.security.plain.PlainLoginModule required
+        username="student-readonly"
+        password="${KAFKA_READONLY_PASSWORD:?KAFKA_READONLY_PASSWORD is required}";
       AUTH_TYPE: LOGIN_FORM
       SPRING_SECURITY_USER_NAME: ${KAFKA_UI_USERNAME:?KAFKA_UI_USERNAME is required}
       SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD:?KAFKA_UI_PASSWORD is required}
@@ -280,8 +317,12 @@ services:
       JUPYTERHUB_URL: ${JUPYTERHUB_URL:?JUPYTERHUB_URL is required}
       AIRFLOW_URL: ${AIRFLOW_BASE_URL:?AIRFLOW_BASE_URL is required}
       KAFKA_UI_URL: ${KAFKA_UI_URL:?KAFKA_UI_URL is required}
-      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-SASL_PLAINTEXT://kafka:9092}
       KAFKA_EVENTS_TOPIC: ${KAFKA_EVENTS_TOPIC:-student-events}
+      KAFKA_SECURITY_PROTOCOL: SASL_PLAINTEXT
+      KAFKA_SASL_MECHANISM: PLAIN
+      KAFKA_SASL_USERNAME: portal
+      KAFKA_SASL_PASSWORD: ${KAFKA_PORTAL_PASSWORD:?KAFKA_PORTAL_PASSWORD is required}
       ADMIN_TOKEN: ${PORTAL_ADMIN_TOKEN:?PORTAL_ADMIN_TOKEN is required}
       AIRFLOW_PROVISIONING_ENABLED: ${AIRFLOW_PROVISIONING_ENABLED:-false}
       AIRFLOW_API_URL: ${AIRFLOW_API_URL:-https://airflow.dataengineerlab.online/api/v1}
