@@ -113,7 +113,7 @@ def provision_airflow_user(username: str, password: str) -> None:
     if not settings.airflow_admin_username or not settings.airflow_admin_password:
         raise HTTPException(status_code=503, detail="Airflow provisioning is not configured")
     response = requests.post(
-        f"{settings.airflow_api_url.rstrip('/')}/users",
+        f"{settings.airflow_api_url.rstrip('/')}/auth/fab/v1/users",
         auth=(settings.airflow_admin_username, settings.airflow_admin_password),
         json={"username": username, "first_name": username, "last_name": "Student", "email": f"{username}@dataengineerlab.online", "password": password, "role": "Viewer"},
         timeout=10,
