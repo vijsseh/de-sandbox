@@ -42,6 +42,7 @@ jobs:
           KAFKA_UI_URL: "1"
           KAFKA_BOOTSTRAP_SERVERS: "1"
           KAFKA_EVENTS_TOPIC: "1"
+          PORTAL_ADMIN_TOKEN: "1"
         run: docker compose config --quiet
 
       - name: Check Python syntax
