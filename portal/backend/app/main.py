@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import Cookie, FastAPI, File, HTTPException, Response, UploadFile
+from fastapi import Cookie, FastAPI, File, Header, HTTPException, Response, UploadFile
 import bcrypt
 from sqlalchemy import select
 from .db import Invite, PortalSession, Student, build_database
@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     dag_upload_dir: str = "./uploads"
     kafka_bootstrap_servers: str = "kafka:9092"
     kafka_events_topic: str = "student-events"
+    admin_token: str
 
 
 settings = Settings()
@@ -107,7 +108,9 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/admin/invites", response_model=InviteResponse)
-def create_invite() -> InviteResponse:
+def create_invite(x_admin_token: str | None = Header(default=None)) -> InviteResponse:
+    if not x_admin_token or not secrets.compare_digest(x_admin_token, settings.admin_token):
+        raise HTTPException(status_code=401, detail="Admin authentication required")
     raw_token = secrets.token_urlsafe(32)
     expires_at = datetime.now(timezone.utc) + timedelta(hours=settings.invite_ttl_hours)
     with SessionLocal.begin() as db:

@@ -282,6 +282,7 @@ services:
       KAFKA_UI_URL: ${KAFKA_UI_URL:?KAFKA_UI_URL is required}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
       KAFKA_EVENTS_TOPIC: ${KAFKA_EVENTS_TOPIC:-student-events}
+      ADMIN_TOKEN: ${PORTAL_ADMIN_TOKEN:?PORTAL_ADMIN_TOKEN is required}
     volumes:
       - portal_uploads:/app/uploads
     ports:
