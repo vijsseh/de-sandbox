@@ -15,6 +15,7 @@ from .db import Invite, PortalSession, Student, build_database
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 from kafka import KafkaProducer
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,10 @@ class Settings(BaseSettings):
     kafka_bootstrap_servers: str = "kafka:9092"
     kafka_events_topic: str = "student-events"
     admin_token: str
+    airflow_provisioning_enabled: bool = False
+    airflow_api_url: str = "https://airflow.dataengineerlab.online/api/v1"
+    airflow_admin_username: str = ""
+    airflow_admin_password: str = ""
 
 
 settings = Settings()
@@ -102,6 +107,21 @@ def publish_event(event: str, payload: dict) -> None:
         logger.warning("Kafka event was not published: %s", exc)
 
 
+def provision_airflow_user(username: str, password: str) -> None:
+    if not settings.airflow_provisioning_enabled:
+        return
+    if not settings.airflow_admin_username or not settings.airflow_admin_password:
+        raise HTTPException(status_code=503, detail="Airflow provisioning is not configured")
+    response = requests.post(
+        f"{settings.airflow_api_url.rstrip('/')}/users",
+        auth=(settings.airflow_admin_username, settings.airflow_admin_password),
+        json={"username": username, "first_name": username, "last_name": "Student", "email": f"{username}@dataengineerlab.online", "password": password, "role": "Viewer"},
+        timeout=10,
+    )
+    if response.status_code not in (200, 201, 409):
+        raise HTTPException(status_code=502, detail="Airflow user provisioning failed")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -126,6 +146,7 @@ def register(token: str, request: RegistrationRequest) -> dict[str, str]:
             raise HTTPException(status_code=410, detail="Invitation is invalid or expired")
         if db.get(Student, request.username):
             raise HTTPException(status_code=409, detail="Username is already taken")
+        provision_airflow_user(request.username, request.password)
         db.add(Student(username=request.username, password_hash=hash_password(request.password), created_at=datetime.now(timezone.utc)))
         invite.used = True
     publish_event("student.registered", {"username": request.username})

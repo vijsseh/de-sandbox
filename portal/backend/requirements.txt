@@ -6,3 +6,4 @@ sqlalchemy==2.0.36
 bcrypt==5.0.0
 kafka-python-ng==2.2.3
 psycopg[binary]==3.2.3
+requests==2.32.3

@@ -33,4 +33,9 @@ airflow/.env
 # Ansible
 ansible/inventory.ini
 
+# Local project plans and milestones
+docs/.local/
+
 AGENTS.md
+
+docs/
