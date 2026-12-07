@@ -24,29 +24,49 @@ jobs:
       - name: Check Git formatting
         run: git diff --check origin/main...HEAD
 
+      - name: Generate CI environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          random_secret() { openssl rand -hex 32; }
+          fernet_key() {
+            openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'
+          }
+
+          cat > ci_env <<EOF
+          AIRFLOW_DB_PASSWORD=$(random_secret)
+          AIRFLOW_ADMIN_USERNAME=ci-admin
+          AIRFLOW_ADMIN_PASSWORD=$(random_secret)
+          AIRFLOW_ADMIN_EMAIL=ci@example.com
+          AIRFLOW_FERNET_KEY=$(fernet_key)
+          AIRFLOW_WEBSERVER_SECRET_KEY=$(random_secret)
+          AIRFLOW_DEFAULT_TIMEZONE=UTC
+          AIRFLOW_BASE_URL=https://airflow.dataengineerlab.online
+          KAFKA_UI_USERNAME=student-readonly
+          KAFKA_UI_PASSWORD=$(random_secret)
+          KAFKA_ADMIN_PASSWORD=$(random_secret)
+          KAFKA_READONLY_PASSWORD=$(random_secret)
+          KAFKA_PRODUCER_PASSWORD=$(random_secret)
+          KAFKA_PORTAL_PASSWORD=$(random_secret)
+          PORTAL_DB_PASSWORD=$(random_secret)
+          PORTAL_ADMIN_TOKEN=$(random_secret)
+          AIRFLOW_PROVISIONING_ENABLED=false
+          AIRFLOW_API_URL=https://airflow.dataengineerlab.online/api/v1
+          PORTAL_AIRFLOW_ADMIN_USERNAME=ci-airflow-admin
+          PORTAL_AIRFLOW_ADMIN_PASSWORD=$(random_secret)
+          PORTAL_BASE_URL=https://dataengineerlab.online
+          JUPYTERHUB_URL=https://jupyter.dataengineerlab.online
+          KAFKA_UI_URL=https://kafka-admin.dataengineerlab.online
+          KAFKA_BOOTSTRAP_SERVERS=SASL_PLAINTEXT://kafka:9092
+          KAFKA_EVENTS_TOPIC=student-events
+          EOF
+
       - name: Validate Docker Compose
-        env:
-          AIRFLOW_DB_PASSWORD: ci-test-password
-          AIRFLOW_ADMIN_USERNAME: ci-admin
-          AIRFLOW_ADMIN_PASSWORD: ci-test-admin-password
-          AIRFLOW_ADMIN_EMAIL: ci@example.com
-          AIRFLOW_FERNET_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-          AIRFLOW_WEBSERVER_SECRET_KEY: ci-test-secret-key
-          AIRFLOW_DEFAULT_TIMEZONE: UTC
-          AIRFLOW_BASE_URL: https://airflow.dataengineerlab.online
-          KAFKA_UI_USERNAME: admin
-          KAFKA_UI_PASSWORD: CHANGE_ME_WITH_A_LONG_RANDOM_KAFKA_UI_PASSWORD
-          PORTAL_DB_PASSWORD: "1"
-          PORTAL_BASE_URL: "1"
-          JUPYTERHUB_URL: "1"
-          KAFKA_UI_URL: "1"
-          KAFKA_BOOTSTRAP_SERVERS: "1"
-          KAFKA_EVENTS_TOPIC: "1"
-          PORTAL_ADMIN_TOKEN: "1"
-          AIRFLOW_API_URL: https://airflow.dataengineerlab.online/api/v1
-          PORTAL_AIRFLOW_ADMIN_USERNAME: user-admin-name
-          PORTAL_AIRFLOW_ADMIN_PASSWORD: user-pass
-        run: docker compose config --quiet
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f ci_env' EXIT
+          docker compose --env-file ci_env config --quiet
 
       - name: Check Python syntax
         run: |
