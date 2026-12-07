@@ -8,10 +8,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import Cookie, FastAPI, File, HTTPException, Response, UploadFile
 from passlib.hash import bcrypt
 from sqlalchemy import select
-from .db import Invite, Student, build_database
+from .db import Invite, PortalSession, Student, build_database
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 from kafka import KafkaProducer
@@ -53,8 +53,26 @@ class RegistrationRequest(BaseModel):
     password: str = Field(min_length=12, max_length=128)
 
 
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def current_student(session_token: str | None):
+    if not session_token:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    with SessionLocal() as db:
+        session = db.get(PortalSession, token_hash(session_token))
+        if not session or session.expires_at < datetime.now(timezone.utc):
+            raise HTTPException(status_code=401, detail="Session expired")
+        student = db.get(Student, session.username)
+        if not student:
+            raise HTTPException(status_code=401, detail="Student not found")
+        return student
 
 
 def publish_event(event: str, payload: dict) -> None:
@@ -99,13 +117,32 @@ def register(token: str, request: RegistrationRequest) -> dict[str, str]:
     return {"username": request.username, "status": "registered"}
 
 
-@app.get("/api/me/{username}")
-def dashboard(username: str) -> dict:
+@app.post("/api/login")
+def login(request: LoginRequest, response: Response) -> dict[str, str]:
     with SessionLocal() as db:
-        if not db.get(Student, username):
-            raise HTTPException(status_code=404, detail="Student not found")
+        student = db.get(Student, request.username)
+        if not student or not bcrypt.verify(request.password, student.password_hash):
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        raw_token = secrets.token_urlsafe(32)
+        db.add(PortalSession(token_hash=token_hash(raw_token), username=student.username, expires_at=datetime.now(timezone.utc) + timedelta(hours=12)))
+    response.set_cookie("portal_session", raw_token, httponly=True, secure=True, samesite="lax", max_age=43200)
+    return {"username": request.username}
+
+
+@app.post("/api/logout")
+def logout(response: Response, portal_session: str | None = Cookie(default=None)) -> dict[str, str]:
+    if portal_session:
+        with SessionLocal.begin() as db:
+            db.query(PortalSession).filter_by(token_hash=token_hash(portal_session)).delete()
+    response.delete_cookie("portal_session")
+    return {"status": "logged_out"}
+
+
+@app.get("/api/me")
+def dashboard(portal_session: str | None = Cookie(default=None)) -> dict:
+    student = current_student(portal_session)
     return {
-        "username": username,
+        "username": student.username,
         "links": {
             "jupyterhub": settings.jupyterhub_url,
             "airflow": settings.airflow_url,
@@ -115,7 +152,8 @@ def dashboard(username: str) -> dict:
 
 
 @app.post("/api/dags/upload")
-async def upload_dag(file: UploadFile = File(...)) -> dict:
+async def upload_dag(file: UploadFile = File(...), portal_session: str | None = Cookie(default=None)) -> dict:
+    current_student(portal_session)
     if not file.filename or not file.filename.endswith(".py"):
         raise HTTPException(status_code=400, detail="Only .py DAG files are accepted")
     content = await file.read()
