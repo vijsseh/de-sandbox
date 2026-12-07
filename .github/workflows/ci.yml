@@ -33,6 +33,7 @@ jobs:
           AIRFLOW_FERNET_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
           AIRFLOW_WEBSERVER_SECRET_KEY: ci-test-secret-key
           AIRFLOW_DEFAULT_TIMEZONE: UTC
+          AIRFLOW_BASE_URL: https://airflow.dataengineerlab.online
           KAFKA_UI_USERNAME: admin
           KAFKA_UI_PASSWORD: CHANGE_ME_WITH_A_LONG_RANDOM_KAFKA_UI_PASSWORD
         run: docker compose config --quiet
