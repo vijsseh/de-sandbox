@@ -267,11 +267,73 @@ services:
       retries: 5
       start_period: 30s
 
+  portal-backend:
+    build:
+      context: ./portal/backend
+      dockerfile: Dockerfile
+    image: de-portal-backend:local
+    container_name: de-portal-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://portal:${PORTAL_DB_PASSWORD:?PORTAL_DB_PASSWORD is required}@portal-db:5432/portal
+      PORTAL_BASE_URL: ${PORTAL_BASE_URL:?PORTAL_BASE_URL is required}
+      JUPYTERHUB_URL: ${JUPYTERHUB_URL:?JUPYTERHUB_URL is required}
+      AIRFLOW_URL: ${AIRFLOW_BASE_URL:?AIRFLOW_BASE_URL is required}
+      KAFKA_UI_URL: ${KAFKA_UI_URL:?KAFKA_UI_URL is required}
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
+      KAFKA_EVENTS_TOPIC: ${KAFKA_EVENTS_TOPIC:-student-events}
+    volumes:
+      - portal_uploads:/app/uploads
+    ports:
+      - "127.0.0.1:8001:8000"
+    networks:
+      - portal-network
+    depends_on:
+      portal-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  portal-frontend:
+    build:
+      context: ./portal/frontend
+      dockerfile: Dockerfile
+    image: de-portal-frontend:local
+    container_name: de-portal-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+    networks:
+      - portal-network
+
+  portal-db:
+    image: postgres:16-alpine
+    container_name: de-portal-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: portal
+      POSTGRES_PASSWORD: ${PORTAL_DB_PASSWORD:?PORTAL_DB_PASSWORD is required}
+      POSTGRES_DB: portal
+    volumes:
+      - portal_db_data:/var/lib/postgresql/data
+    networks:
+      - portal-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portal -d portal"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   hub_data:
   kafka_data:
   airflow_db_data:
   airflow_logs:
+  portal_uploads:
+  portal_db_data:
 networks:
   student-network:
     name: de-sandbox-net
@@ -281,4 +343,7 @@ networks:
     driver: bridge
 
   database-network:
+    driver: bridge
+
+  portal-network:
     driver: bridge

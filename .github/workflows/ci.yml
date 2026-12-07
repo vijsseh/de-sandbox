@@ -36,6 +36,12 @@ jobs:
           AIRFLOW_BASE_URL: https://airflow.dataengineerlab.online
           KAFKA_UI_USERNAME: admin
           KAFKA_UI_PASSWORD: CHANGE_ME_WITH_A_LONG_RANDOM_KAFKA_UI_PASSWORD
+          PORTAL_DB_PASSWORD: "1"
+          PORTAL_BASE_URL: "1"
+          JUPYTERHUB_URL: "1"
+          KAFKA_UI_URL: "1"
+          KAFKA_BOOTSTRAP_SERVERS: "1"
+          KAFKA_EVENTS_TOPIC: "1"
         run: docker compose config --quiet
 
       - name: Check Python syntax
