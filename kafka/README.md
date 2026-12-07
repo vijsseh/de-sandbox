@@ -1,25 +1,10 @@
 # Доступ к Kafka
 
-Kafka использует `SASL_PLAINTEXT` и ACL. Пароли задаются только в серверном `.env`.
+Для текущего учебного стенда Kafka работает во внутренней Docker-сети без SASL/ACL:
 
-## Пользователи
+- producer подключается к `kafka:9092`;
+- portal backend подключается к `kafka:9092`;
+- Kafka UI подключается к `kafka:9092`;
+- сам Kafka UI защищён общей Basic Auth учётной записью из `KAFKA_UI_USERNAME` и `KAFKA_UI_PASSWORD`.
 
-- `admin` — администрирование Kafka;
-- `student-readonly` — просмотр и чтение топиков `orders` и `student-events`;
-- `producer` — запись в `orders`;
-- `portal` — запись событий в `student-events`.
-
-Kafka UI использует отдельный HTTP-login из `KAFKA_UI_USERNAME`/`KAFKA_UI_PASSWORD` и подключается к Kafka как `student-readonly`. Поэтому операции записи в UI должны завершаться отказом ACL.
-
-## Проверка
-
-После запуска Compose:
-
-```bash
-sudo docker compose ps kafka kafka-acl-init kafka-ui
-sudo docker compose logs kafka-acl-init
-```
-
-Проверять чтение и запись следует Kafka CLI с SASL properties-файлом. Пароли не указываются в Git и не вставляются в команды shell.
-
-Изменение listener/auth-настроек требует планового перезапуска Kafka. Перед первым включением SASL нужно сделать резервную копию `kafka_data`.
+Порт Kafka не публикуется на хост и не доступен напрямую из интернета. Персональных пользователей и read-only ролей Kafka сейчас нет; это упрощённый вариант для доверенной тестовой группы.

@@ -30,10 +30,6 @@ class Settings(BaseSettings):
     dag_upload_dir: str = "./uploads"
     kafka_bootstrap_servers: str = "kafka:9092"
     kafka_events_topic: str = "student-events"
-    kafka_security_protocol: str = "PLAINTEXT"
-    kafka_sasl_mechanism: str = "PLAIN"
-    kafka_sasl_username: str = ""
-    kafka_sasl_password: str = ""
     admin_token: str
     airflow_provisioning_enabled: bool = False
     airflow_api_url: str = "https://airflow.dataengineerlab.online/api/v1"
@@ -102,10 +98,6 @@ def publish_event(event: str, payload: dict) -> None:
     try:
         producer = KafkaProducer(
             bootstrap_servers=settings.kafka_bootstrap_servers,
-            security_protocol=settings.kafka_security_protocol,
-            sasl_mechanism=settings.kafka_sasl_mechanism,
-            sasl_plain_username=settings.kafka_sasl_username or None,
-            sasl_plain_password=settings.kafka_sasl_password or None,
             value_serializer=lambda value: json.dumps(value).encode("utf-8"),
         )
         producer.send(settings.kafka_events_topic, {"event": event, **payload})
