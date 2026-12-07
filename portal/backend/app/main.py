@@ -115,7 +115,7 @@ def provision_airflow_user(username: str, password: str) -> None:
     response = requests.post(
         f"{settings.airflow_api_url.rstrip('/')}/users",
         auth=(settings.airflow_admin_username, settings.airflow_admin_password),
-        json={"username": username, "first_name": username, "last_name": "Student", "email": f"{username}@dataengineerlab.online", "password": password},
+        json={"username": username, "first_name": username, "last_name": "Student", "email": f"{username}@dataengineerlab.online", "password": password, "roles": [{"name": "Viewer"}]},
         timeout=10,
     )
     if response.status_code not in (200, 201, 409):
