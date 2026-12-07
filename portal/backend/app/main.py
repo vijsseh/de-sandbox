@@ -131,7 +131,7 @@ def register(token: str, request: RegistrationRequest) -> dict[str, str]:
 
 @app.post("/api/login")
 def login(request: LoginRequest, response: Response) -> dict[str, str]:
-    with SessionLocal() as db:
+    with SessionLocal.begin() as db:
         student = db.get(Student, request.username)
         if not student or not verify_password(request.password, student.password_hash):
             raise HTTPException(status_code=401, detail="Invalid credentials")
