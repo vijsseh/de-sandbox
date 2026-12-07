@@ -15,6 +15,7 @@ x-airflow-common: &airflow-common
     AIRFLOW__WEBSERVER__COOKIE_SECURE: "true"
     AIRFLOW__WEBSERVER__COOKIE_SAMESITE: Lax
     AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:?AIRFLOW_SECRET_KEY is required}
+    AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.session,airflow.api.auth.backend.basic_auth
   volumes:
     - ./airflow/dags:/opt/airflow/dags
     - ./airflow/plugins:/opt/airflow/plugins
