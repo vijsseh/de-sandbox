@@ -70,6 +70,13 @@ c.DockerSpawner.volumes = {
 
 c.DockerSpawner.notebook_dir = "/home/jovyan/work"
 
+# Ограничиваем привилегии и количество процессов в студенческом контейнере.
+c.DockerSpawner.extra_host_config = {
+    "cap_drop": ["ALL"],
+    "security_opt": ["no-new-privileges:true"],
+    "pids_limit": 256,
+}
+
 # Сразу открываем JupyterLab.
 c.Spawner.default_url = "/lab"
 
