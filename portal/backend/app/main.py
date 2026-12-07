@@ -9,7 +9,7 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import Cookie, FastAPI, File, HTTPException, Response, UploadFile
-from passlib.hash import bcrypt
+import bcrypt
 from sqlalchemy import select
 from .db import Invite, PortalSession, Student, build_database
 from pydantic import BaseModel, Field
@@ -62,6 +62,18 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def password_digest(password: str) -> bytes:
+    return hashlib.sha256(password.encode("utf-8")).digest()
+
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password_digest(password), bcrypt.gensalt()).decode("ascii")
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    return bcrypt.checkpw(password_digest(password), password_hash.encode("ascii"))
+
+
 def current_student(session_token: str | None):
     if not session_token:
         raise HTTPException(status_code=401, detail="Authentication required")
@@ -111,7 +123,7 @@ def register(token: str, request: RegistrationRequest) -> dict[str, str]:
             raise HTTPException(status_code=410, detail="Invitation is invalid or expired")
         if db.get(Student, request.username):
             raise HTTPException(status_code=409, detail="Username is already taken")
-        db.add(Student(username=request.username, password_hash=bcrypt.hash(request.password), created_at=datetime.now(timezone.utc)))
+        db.add(Student(username=request.username, password_hash=hash_password(request.password), created_at=datetime.now(timezone.utc)))
         invite.used = True
     publish_event("student.registered", {"username": request.username})
     return {"username": request.username, "status": "registered"}
@@ -121,7 +133,7 @@ def register(token: str, request: RegistrationRequest) -> dict[str, str]:
 def login(request: LoginRequest, response: Response) -> dict[str, str]:
     with SessionLocal() as db:
         student = db.get(Student, request.username)
-        if not student or not bcrypt.verify(request.password, student.password_hash):
+        if not student or not verify_password(request.password, student.password_hash):
             raise HTTPException(status_code=401, detail="Invalid credentials")
         raw_token = secrets.token_urlsafe(32)
         db.add(PortalSession(token_hash=token_hash(raw_token), username=student.username, expires_at=datetime.now(timezone.utc) + timedelta(hours=12)))
