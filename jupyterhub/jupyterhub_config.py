@@ -13,7 +13,7 @@ class ProvisionUserHandler(BaseHandler):
     """Internal endpoint used by the student portal to create Hub users."""
 
     def initialize(self):
-        self.authenticator = self.hub.authenticator
+        self.authenticator = self.settings["app"].authenticator
 
     async def post(self):
         expected = os.environ.get("JUPYTERHUB_PROVISIONING_TOKEN", "")
