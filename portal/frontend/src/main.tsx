@@ -21,7 +21,12 @@ function App() {
   async function register(event: React.FormEvent) {
     event.preventDefault();
     const response = await fetch(`/api/invites/${token}/register`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
-    const data = await response.json(); setMessage(response.ok ? `Регистрация завершена: ${data.username}` : data.detail || "Ошибка регистрации");
+    const data = await response.json();
+    if (response.ok) {
+      window.location.replace("/");
+      return;
+    }
+    setMessage(data.detail || "Ошибка регистрации");
   }
   async function upload() {
     if (!file) return;
