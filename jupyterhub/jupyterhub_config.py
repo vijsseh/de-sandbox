@@ -15,6 +15,10 @@ class ProvisionUserHandler(BaseHandler):
     def initialize(self):
         self._provisioning_authenticator = self.settings["app"].authenticator
 
+    def check_xsrf_cookie(self):
+        """Use the dedicated provisioning token instead of browser XSRF."""
+        return None
+
     async def post(self):
         expected = os.environ.get("JUPYTERHUB_PROVISIONING_TOKEN", "")
         provided = self.request.headers.get("X-Provisioning-Token", "")
