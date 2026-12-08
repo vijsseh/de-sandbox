@@ -58,6 +58,7 @@ services:
 
     networks:
       - student-network
+      - provisioning-network
 
     restart: unless-stopped
     mem_limit: 512m
@@ -279,6 +280,9 @@ services:
       DATABASE_URL: postgresql+psycopg://portal:${PORTAL_DB_PASSWORD:?PORTAL_DB_PASSWORD is required}@portal-db:5432/portal
       PORTAL_BASE_URL: ${PORTAL_BASE_URL:?PORTAL_BASE_URL is required}
       JUPYTERHUB_URL: ${JUPYTERHUB_URL:?JUPYTERHUB_URL is required}
+      JUPYTERHUB_PROVISIONING_ENABLED: ${JUPYTERHUB_PROVISIONING_ENABLED:-false}
+      JUPYTERHUB_PROVISIONING_TOKEN: ${JUPYTERHUB_PROVISIONING_TOKEN:-}
+      JUPYTERHUB_PROVISIONING_URL: http://hub:8081/hub/api/provision/users
       AIRFLOW_URL: ${AIRFLOW_BASE_URL:?AIRFLOW_BASE_URL is required}
       KAFKA_UI_URL: ${KAFKA_UI_URL:?KAFKA_UI_URL is required}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
@@ -294,6 +298,7 @@ services:
       - "127.0.0.1:8001:8000"
     networks:
       - portal-network
+      - provisioning-network
     depends_on:
       portal-db:
         condition: service_healthy
@@ -352,4 +357,8 @@ networks:
     driver: bridge
 
   portal-network:
+    driver: bridge
+
+  provisioning-network:
+    name: de-provisioning-net
     driver: bridge
