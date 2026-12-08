@@ -1,7 +1,50 @@
 import os
 import re
+import json
+import secrets
+
+from jupyterhub.handlers import BaseHandler
+from tornado.web import HTTPError
 
 c = get_config()
+
+
+class ProvisionUserHandler(BaseHandler):
+    """Internal endpoint used by the student portal to create Hub users."""
+
+    def initialize(self):
+        self.authenticator = self.hub.authenticator
+
+    async def post(self):
+        expected = os.environ.get("JUPYTERHUB_PROVISIONING_TOKEN", "")
+        provided = self.request.headers.get("X-Provisioning-Token", "")
+        if not expected or not secrets.compare_digest(provided, expected):
+            raise HTTPError(401, "Provisioning authentication required")
+        try:
+            payload = json.loads(self.request.body.decode("utf-8"))
+            username = payload["username"]
+            password = payload["password"]
+        except (ValueError, KeyError, UnicodeDecodeError) as exc:
+            raise HTTPError(400, "username and password are required") from exc
+
+        if not isinstance(username, str) or not isinstance(password, str):
+            raise HTTPError(400, "username and password must be strings")
+        if self.authenticator.user_exists(username):
+            self.set_status(409)
+            self.finish({"username": username, "status": "exists"})
+            return
+        user = self.authenticator.create_user(
+            username,
+            password,
+            email=f"{username}@dataengineerlab.online",
+            is_authorized=True,
+        )
+        if user is None:
+            raise HTTPError(400, "JupyterHub rejected the user or password")
+        self.finish({"username": username, "status": "created"})
+
+
+c.JupyterHub.extra_handlers = [(r"/api/provision/users", ProvisionUserHandler)]
 
 # -------------------------
 # JupyterHub

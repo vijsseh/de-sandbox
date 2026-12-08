@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     airflow_api_url: str = "https://airflow.dataengineerlab.online/api/v1"
     airflow_admin_username: str = ""
     airflow_admin_password: str = ""
+    jupyterhub_provisioning_enabled: bool = False
+    jupyterhub_provisioning_url: str = "http://hub:8081/hub/api/provision/users"
+    jupyterhub_provisioning_token: str = ""
 
 
 settings = Settings()
@@ -122,6 +125,21 @@ def provision_airflow_user(username: str, password: str) -> None:
         raise HTTPException(status_code=502, detail="Airflow user provisioning failed")
 
 
+def provision_jupyterhub_user(username: str, password: str) -> None:
+    if not settings.jupyterhub_provisioning_enabled:
+        return
+    if not settings.jupyterhub_provisioning_token:
+        raise HTTPException(status_code=503, detail="JupyterHub provisioning is not configured")
+    response = requests.post(
+        settings.jupyterhub_provisioning_url,
+        headers={"X-Provisioning-Token": settings.jupyterhub_provisioning_token},
+        json={"username": username, "password": password},
+        timeout=10,
+    )
+    if response.status_code not in (200, 201, 409):
+        raise HTTPException(status_code=502, detail="JupyterHub user provisioning failed")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -147,6 +165,7 @@ def register(token: str, request: RegistrationRequest) -> dict[str, str]:
         if db.get(Student, request.username):
             raise HTTPException(status_code=409, detail="Username is already taken")
         provision_airflow_user(request.username, request.password)
+        provision_jupyterhub_user(request.username, request.password)
         db.add(Student(username=request.username, password_hash=hash_password(request.password), created_at=datetime.now(timezone.utc)))
         invite.used = True
     publish_event("student.registered", {"username": request.username})

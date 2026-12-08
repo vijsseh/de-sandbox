@@ -56,6 +56,8 @@ jobs:
           PORTAL_AIRFLOW_ADMIN_PASSWORD=$(random_secret)
           PORTAL_BASE_URL=https://dataengineerlab.online
           JUPYTERHUB_URL=https://jupyter.dataengineerlab.online
+          JUPYTERHUB_PROVISIONING_ENABLED=false
+          JUPYTERHUB_PROVISIONING_TOKEN=$(random_secret)
           KAFKA_UI_URL=https://kafka-admin.dataengineerlab.online
           KAFKA_BOOTSTRAP_SERVERS=SASL_PLAINTEXT://kafka:9092
           KAFKA_EVENTS_TOPIC=student-events
