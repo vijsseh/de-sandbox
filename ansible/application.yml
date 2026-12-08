@@ -18,5 +18,5 @@
 
     - name: Start Data Engineering Sandbox
       ansible.builtin.command:
-        cmd: docker compose up -d --build
+        cmd: docker compose up -d --build --force-recreate
         chdir: /opt/de-sandbox
