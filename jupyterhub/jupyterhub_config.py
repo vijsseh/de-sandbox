@@ -13,7 +13,7 @@ class ProvisionUserHandler(BaseHandler):
     """Internal endpoint used by the student portal to create Hub users."""
 
     def initialize(self):
-        self.authenticator = self.settings["app"].authenticator
+        self._provisioning_authenticator = self.settings["app"].authenticator
 
     async def post(self):
         expected = os.environ.get("JUPYTERHUB_PROVISIONING_TOKEN", "")
@@ -29,11 +29,11 @@ class ProvisionUserHandler(BaseHandler):
 
         if not isinstance(username, str) or not isinstance(password, str):
             raise HTTPError(400, "username and password must be strings")
-        if self.authenticator.user_exists(username):
+        if self._provisioning_authenticator.user_exists(username):
             self.set_status(409)
             self.finish({"username": username, "status": "exists"})
             return
-        user = self.authenticator.create_user(
+        user = self._provisioning_authenticator.create_user(
             username,
             password,
             email=f"{username}@dataengineerlab.online",
