@@ -181,11 +181,11 @@ def grant_airflow_dag_access(username: str, dag_id: str) -> None:
             })
     payload = {"name": role_name, "actions": actions}
     update = None
-    for attempt in range(6):
+    for attempt in range(15):
         update = requests.patch(role_url, auth=auth, json=payload, timeout=10)
         if update.status_code in (200, 201):
             return
-        if update.status_code not in (400, 404) or attempt == 5:
+        if update.status_code not in (400, 404) or attempt == 14:
             break
         time.sleep(2)
     raise HTTPException(status_code=502, detail="Airflow DAG permissions failed")
