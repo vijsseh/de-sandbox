@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import "./workspace.css";
@@ -20,6 +20,18 @@ function App() {
   const [loginPassword, setLoginPassword] = useState("");
   const [profile, setProfile] = useState<{username:string,links:Record<string,string>} | null>(null);
   const [activeService, setActiveService] = useState("JupyterHub");
+  useEffect(() => {
+    if (token) return;
+    fetch("/api/me", { credentials: "include" })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (data) {
+          setProfile(data);
+          setLoggedIn(true);
+        }
+      })
+      .catch(() => undefined);
+  }, [token]);
   async function register(event: React.FormEvent) {
     event.preventDefault();
     const response = await fetch(`/api/invites/${token}/register`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
