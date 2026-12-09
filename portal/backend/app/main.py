@@ -173,7 +173,7 @@ def grant_airflow_dag_access(username: str, dag_id: str) -> None:
         for item in actions
     }
     resource_name = f"DAG:{dag_id}"
-    for action_name in ("can_read", "can_edit"):
+    for action_name in ("can_read", "can_edit", "can_create"):
         permission = (action_name, resource_name)
         if permission not in existing:
             actions.append({
