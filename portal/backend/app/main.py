@@ -120,13 +120,17 @@ def provision_airflow_user(username: str, password: str) -> None:
     role_name = f"student_{username}"
     base = settings.airflow_api_url.rstrip("/")
     auth = (settings.airflow_admin_username, settings.airflow_admin_password)
-    viewer = requests.get(f"{base}/roles/Viewer", auth=auth, timeout=10)
+    viewer = requests.get(f"{base}/roles", auth=auth, params={"limit": 100}, timeout=10)
     if viewer.status_code != 200:
         raise HTTPException(status_code=502, detail="Airflow Viewer role lookup failed")
+    viewer_actions = next(
+        (role.get("actions", []) for role in viewer.json().get("roles", []) if role.get("name") == "Viewer"),
+        [],
+    )
     role_response = requests.post(
         f"{base}/roles",
         auth=auth,
-        json={"name": role_name, "actions": viewer.json().get("actions", [])},
+        json={"name": role_name, "actions": viewer_actions},
         timeout=10,
     )
     if role_response.status_code not in (200, 201, 409):
@@ -135,7 +139,7 @@ def provision_airflow_user(username: str, password: str) -> None:
         role_update = requests.patch(
             f"{base}/roles/{quote(role_name, safe='')}",
             auth=auth,
-            json={"name": role_name, "actions": viewer.json().get("actions", [])},
+            json={"name": role_name, "actions": viewer_actions},
             timeout=10,
         )
         if role_update.status_code not in (200, 201):
