@@ -20,3 +20,10 @@
       ansible.builtin.command:
         cmd: docker compose up -d --build --force-recreate
         chdir: /opt/de-sandbox
+
+    - name: Prepare uploaded DAG volume permissions
+      ansible.builtin.command:
+        cmd: >-
+          docker compose run --rm --no-deps --user root portal-backend
+          sh -c 'mkdir -p /app/airflow-dags && chown -R 10001:10001 /app/airflow-dags'
+        chdir: /opt/de-sandbox

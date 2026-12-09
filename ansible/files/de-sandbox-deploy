@@ -23,6 +23,10 @@ docker build \
     -f images/student/Dockerfile \
     .
 
+echo "=== Preparing uploaded DAG volume ==="
+docker compose run --rm --no-deps --user root portal-backend \
+    sh -c 'mkdir -p /app/airflow-dags && chown -R 10001:10001 /app/airflow-dags'
+
 echo "=== Updating services ==="
 docker compose up -d --build --force-recreate
 
