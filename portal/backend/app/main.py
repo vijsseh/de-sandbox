@@ -274,7 +274,7 @@ def dashboard(portal_session: str | None = Cookie(default=None)) -> dict:
 
 @app.post("/api/dags/upload")
 async def upload_dag(file: UploadFile = File(...), portal_session: str | None = Cookie(default=None)) -> dict:
-    current_student(portal_session)
+    student = current_student(portal_session)
     if not file.filename or not file.filename.endswith(".py"):
         raise HTTPException(status_code=400, detail="Only .py DAG files are accepted")
     content = await file.read()
