@@ -17,7 +17,7 @@ x-airflow-common: &airflow-common
     AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:?AIRFLOW_SECRET_KEY is required}
     AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.session,airflow.api.auth.backend.basic_auth
   volumes:
-    - ./airflow/dags:/opt/airflow/dags
+    - airflow_uploaded_dags:/opt/airflow/dags:ro
     - ./airflow/plugins:/opt/airflow/plugins
     - airflow_logs:/opt/airflow/logs
   mem_limit: 1g
@@ -295,6 +295,7 @@ services:
       AIRFLOW_ADMIN_PASSWORD: ${PORTAL_AIRFLOW_ADMIN_PASSWORD:-}
     volumes:
       - portal_uploads:/app/uploads
+      - airflow_uploaded_dags:/app/airflow-dags
     ports:
       - "127.0.0.1:8001:8000"
     networks:
@@ -344,6 +345,7 @@ volumes:
   kafka_data:
   airflow_db_data:
   airflow_logs:
+  airflow_uploaded_dags:
   portal_uploads:
   portal_db_data:
 networks:
