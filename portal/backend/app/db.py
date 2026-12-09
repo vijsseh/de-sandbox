@@ -37,13 +37,6 @@ class DagUpload(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class OidcIdentity(Base):
-    __tablename__ = "oidc_identities"
-    issuer: Mapped[str] = mapped_column(String(255), primary_key=True)
-    subject: Mapped[str] = mapped_column(String(255), primary_key=True)
-    username: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
-
-
 def build_database(url: str):
     engine = create_engine(url, pool_pre_ping=True)
     Base.metadata.create_all(engine)

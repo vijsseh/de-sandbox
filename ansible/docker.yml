@@ -10,7 +10,6 @@
           - ca-certificates
           - curl
           - git
-          - python3
         state: present
         update_cache: true
 
