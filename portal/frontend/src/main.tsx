@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
 import "./workspace.css";
+import "./checker.css";
 
 const links = [
   ["JupyterHub", "https://jupyter.dataengineerlab.online", "Ноутбуки и PySpark"],
@@ -15,6 +16,7 @@ function App() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [file, setFile] = useState<File>();
+  const [uploading, setUploading] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [loginUser, setLoginUser] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -44,9 +46,18 @@ function App() {
   }
   async function upload() {
     if (!file) return;
+    setUploading(true);
+    setMessage(`Отправка ${file.name}...`);
     const body = new FormData(); body.append("file", file);
-    const response = await fetch("/api/dags/upload", { method: "POST", credentials: "include", body });
-    const data = await response.json(); setMessage(response.ok ? `DAG опубликован в Airflow: ${data.filename}` : data.detail || "Ошибка публикации");
+    try {
+      const response = await fetch("/api/dags/upload", { method: "POST", credentials: "include", body });
+      const data = await response.json();
+      setMessage(response.ok ? `✓ DAG опубликован в Airflow: ${data.dag_id || data.filename}` : `Ошибка: ${data.detail || "не удалось опубликовать DAG"}`);
+    } catch {
+      setMessage("Ошибка сети: не удалось отправить файл");
+    } finally {
+      setUploading(false);
+    }
   }
   async function login(event: React.FormEvent) {
     event.preventDefault();
@@ -62,7 +73,7 @@ function App() {
   return <main className="workspace-shell"><header className="workspace-header"><span className="logo">DE</span><span>Student Workspace</span><span className="workspace-user">{profile?.username}</span><button onClick={() => { setLoggedIn(false); fetch("/api/logout", { method: "POST", credentials: "include" }); }}>Выйти</button></header>
     <div className="workspace-layout"><aside className="workspace-sidebar"><p className="sidebar-title">WORKSPACE</p>{links.map(([name]) => <button className={activeService === name ? "sidebar-item active" : "sidebar-item"} onClick={() => setActiveService(name)} key={name}><span>{name === "JupyterHub" ? "▣" : name === "Airflow" ? "◈" : "◌"}</span>{name}</button>)}<button className={activeService === "DAG Checker" ? "sidebar-item active" : "sidebar-item"} onClick={() => setActiveService("DAG Checker")}><span>✓</span>DAG Checker</button></aside>
       <section className="workspace-main"><nav className="workspace-tabs">{links.map(([name]) => <button className={activeService === name ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveService(name)} key={name}>{name}</button>)}<button className={activeService === "DAG Checker" ? "workspace-tab active" : "workspace-tab"} onClick={() => setActiveService("DAG Checker")}>DAG Checker</button></nav>
-        {activeService === "DAG Checker" ? <section className="checker-panel"><p className="eyebrow">AIRFLOW</p><h1>DAG Checker</h1><p>Проверь и опубликуй Python DAG в Airflow.</p><p>{message}</p><label className="upload-button">Выбрать .py файл<input type="file" accept=".py" onChange={e => setFile(e.target.files?.[0])} /></label><button className="checker-button" onClick={upload}>Проверить и опубликовать</button></section> : <section className="service-frame"><div className="frame-toolbar"><span>{activeLink[0]}</span><a href={activeUrl}>Открыть отдельно ↗</a></div><iframe title={activeLink[0]} src={activeUrl} /></section>}
+        {activeService === "DAG Checker" ? <section className="checker-panel"><p className="eyebrow">AIRFLOW</p><h1>DAG Checker</h1><p>Проверь и опубликуй Python DAG в Airflow.</p><div className={file ? "file-status ready" : "file-status"}>{file ? `Файл выбран: ${file.name} (${Math.ceil(file.size / 1024)} КБ)` : "Файл ещё не выбран"}</div><p className="upload-message">{message || "Выбери .py файл, чтобы начать"}</p><div><label className="upload-button">Выбрать .py файл<input type="file" accept=".py" onChange={e => { setFile(e.target.files?.[0]); setMessage(""); }} /></label><button className="checker-button" onClick={upload} disabled={!file || uploading}>{uploading ? "Публикация..." : "Проверить и опубликовать"}</button></div></section> : <section className="service-frame"><div className="frame-toolbar"><span>{activeLink[0]}</span><a href={activeUrl}>Открыть отдельно ↗</a></div><iframe title={activeLink[0]} src={activeUrl} /></section>}
       </section></div>
   </main>;
 }

@@ -1,0 +1,4 @@
+.checker-button:disabled{opacity:.5;cursor:not-allowed}
+.file-status{margin:24px 0 10px;padding:14px;border:1px dashed #3b4b73;border-radius:10px;color:#9aa7c7}
+.file-status.ready{border-color:#6c63ff;color:#eef2ff;background:#1a2550}
+.upload-message{min-height:24px;color:#b8c5e8}
