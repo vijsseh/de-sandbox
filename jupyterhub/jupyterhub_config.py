@@ -147,31 +147,3 @@ c.Spawner.default_url = "/lab"
 
 c.Spawner.mem_limit = "1.5G"
 c.Spawner.cpu_limit = 1.0
-
-# Switch only after the realm, HTTPS endpoint and client secrets are ready.
-if os.environ.get("OIDC_ENABLED", "false").lower() == "true":
-    issuer = os.environ.get("OIDC_ISSUER_URL", "https://auth.dataengineerlab.online/realms/lab").rstrip("/")
-    client_secret = os.environ.get("OIDC_CLIENT_SECRET", "")
-    if not issuer.startswith("https://") or not client_secret:
-        raise RuntimeError("OIDC requires an HTTPS issuer and a client secret")
-    c.JupyterHub.authenticator_class = "generic-oauth"
-    c.JupyterHub.extra_handlers = []
-    c.Authenticator.admin_users = set()
-    c.Authenticator.allow_all = False
-    c.Authenticator.username_pattern = r"^(?!(?:admin|administrator|root|airflow|jupyterhub|portal|keycloak)$)[a-z][a-z0-9]{2,31}$"
-    c.NativeAuthenticator.enable_signup = False
-    c.GenericOAuthenticator.client_id = "jupyterhub"
-    c.GenericOAuthenticator.client_secret = client_secret
-    c.GenericOAuthenticator.oauth_callback_url = "https://jupyter.dataengineerlab.online/hub/oauth_callback"
-    c.GenericOAuthenticator.authorize_url = issuer + "/protocol/openid-connect/auth"
-    c.GenericOAuthenticator.token_url = issuer + "/protocol/openid-connect/token"
-    c.GenericOAuthenticator.userdata_url = issuer + "/protocol/openid-connect/userinfo"
-    c.GenericOAuthenticator.scope = ["openid", "profile", "email"]
-    c.GenericOAuthenticator.username_claim = "preferred_username"
-    c.GenericOAuthenticator.manage_groups = True
-    c.GenericOAuthenticator.auth_state_groups_key = "oauth_user.groups"
-    c.GenericOAuthenticator.allowed_groups = {"/students"}
-    c.GenericOAuthenticator.admin_groups = {"/lab-admins"}
-    c.GenericOAuthenticator.enable_pkce = True
-    c.GenericOAuthenticator.auto_login = True
-    c.GenericOAuthenticator.allow_existing_users = False
