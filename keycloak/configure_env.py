@@ -1,5 +1,6 @@
 """Generate missing secrets without printing them; activation is explicit."""
 import argparse
+import json
 import os
 from pathlib import Path
 import secrets
@@ -35,6 +36,10 @@ def configure(path, activate=False):
         fd = os.open(backup, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(fd, 'w') as stream:
             stream.write(original)
+    if content == original:
+        private = path.stat().st_mode & 0o777 == 0o600
+        os.chmod(path, 0o600)
+        return not private
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix='.oidc-env-')
     try:
         with os.fdopen(fd, 'w') as stream:
@@ -42,6 +47,7 @@ def configure(path, activate=False):
         stat = path.stat()
         os.chown(temporary, stat.st_uid, stat.st_gid)
         os.replace(temporary, path)
+        return True
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)
@@ -52,4 +58,4 @@ if __name__ == '__main__':
     parser.add_argument('env_file')
     parser.add_argument('--activate', action='store_true')
     args = parser.parse_args()
-    configure(args.env_file, args.activate)
+    print(json.dumps({"changed": configure(args.env_file, args.activate)}))
