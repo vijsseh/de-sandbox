@@ -32,7 +32,7 @@ function App() {
     if (!file) return;
     const body = new FormData(); body.append("file", file);
     const response = await fetch("/api/dags/upload", { method: "POST", credentials: "include", body });
-    const data = await response.json(); setMessage(response.ok ? `DAG проверен: ${data.filename}` : data.detail || "Ошибка проверки");
+    const data = await response.json(); setMessage(response.ok ? `DAG опубликован в Airflow: ${data.filename}` : data.detail || "Ошибка публикации");
   }
   async function login(event: React.FormEvent) {
     event.preventDefault();

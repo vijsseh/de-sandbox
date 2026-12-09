@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     airflow_url: str = "https://airflow.dataengineerlab.online"
     kafka_ui_url: str = "https://kafka-admin.dataengineerlab.online"
     invite_ttl_hours: int = 48
-    dag_upload_dir: str = "./uploads"
+    dag_upload_dir: str = "/app/airflow-dags"
     kafka_bootstrap_servers: str = "kafka:9092"
     kafka_events_topic: str = "student-events"
     admin_token: str
@@ -224,4 +224,5 @@ async def upload_dag(file: UploadFile = File(...), portal_session: str | None = 
     destination = upload_dir / safe_name
     destination.write_bytes(content)
     publish_event("dag.validated", {"filename": safe_name, "valid": True})
-    return {"filename": safe_name, "status": "validated", "published": False}
+    publish_event("dag.published", {"filename": safe_name})
+    return {"filename": safe_name, "status": "published", "published": True}
