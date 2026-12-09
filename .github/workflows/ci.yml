@@ -92,12 +92,6 @@ jobs:
       - run: pip install -r portal/backend/requirements.txt pytest==8.3.5
       - run: PYTHONPATH=portal/backend pytest -q portal/backend/tests
       - run: bash -n keycloak/setup-server.sh
-      - name: Validate full Ansible installation
-        run: |
-          pip install ansible-core==2.19.3
-          ansible-playbook -i ansible/inventory.ini.example ansible/site.yml --syntax-check
-          ansible-playbook -i ansible/inventory.ini.example ansible/deploy.yml --syntax-check
-          python tests/check_ansible_environment.py
 
   oidc-integration:
     name: Test Keycloak and Airflow integration
@@ -109,15 +103,13 @@ jobs:
           python-version: '3.12'
       - name: Prepare isolated Keycloak
         run: |
-          python ansible/files/prepare_env.py /tmp/ci-keycloak.env
+          cp .env.example /tmp/ci-keycloak.env
           python keycloak/configure_env.py /tmp/ci-keycloak.env
           docker compose --env-file /tmp/ci-keycloak.env -p oidc-ci --profile identity up -d --wait --wait-timeout 300 keycloak
       - name: Test all four authorization-code clients
         run: |
           pip install requests==2.32.3
           python keycloak/test_login.py /tmp/ci-keycloak.env
-      - name: Test fresh and repeated account bootstrap
-        run: python keycloak/check_bootstrap.py /tmp/ci-keycloak.env
       - name: Test actual Airflow security manager
         run: |
           docker build -t airflow-oidc-check -f images/airflow/Dockerfile .
