@@ -4,13 +4,6 @@
   become: true
 
   tasks:
-    - name: Clone Data Engineering Sandbox from GitHub
-      ansible.builtin.git:
-        repo: "https://github.com/vijsseh/de-sandbox"
-        dest: /opt/de-sandbox
-        version: main
-        update: true
-
     - name: Build student Docker image
       ansible.builtin.command:
         cmd: docker build -t de-student:test -f images/student/Dockerfile .
@@ -18,7 +11,7 @@
 
     - name: Start Data Engineering Sandbox
       ansible.builtin.command:
-        cmd: docker compose up -d --build --force-recreate
+        cmd: docker compose up -d --build --wait --wait-timeout 300
         chdir: /opt/de-sandbox
 
     - name: Prepare uploaded DAG volume permissions

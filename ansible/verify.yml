@@ -1,0 +1,36 @@
+---
+- name: Verify installed services and single sign-on
+  hosts: de_servers
+  become: true
+
+  tasks:
+    - name: Check portal uses OIDC
+      ansible.builtin.uri:
+        url: https://dataengineerlab.online/api/auth/config
+        return_content: true
+      register: portal_auth_config
+      until: portal_auth_config.json.oidc_enabled | default(false) | bool
+      retries: 12
+      delay: 5
+
+    - name: Check public service endpoints
+      ansible.builtin.uri:
+        url: "{{ item }}"
+        follow_redirects: none
+        status_code: [200, 302, 303]
+      register: service_probe
+      until: service_probe.status | default(0) in [200, 302, 303]
+      retries: 12
+      delay: 5
+      loop:
+        - https://jupyter.dataengineerlab.online/hub/login
+        - https://airflow.dataengineerlab.online/health
+        - https://kafka-admin.dataengineerlab.online/
+
+    - name: Show access information without exposing passwords
+      ansible.builtin.debug:
+        msg:
+          - 'Portal: https://dataengineerlab.online/'
+          - 'Keycloak administration: https://auth.dataengineerlab.online/admin/'
+          - 'Fresh installation credentials: /root/de-sandbox-keycloak/accounts.json on the server (sudo, mode 0600).'
+          - 'An existing OIDC installation without this bootstrap file retains its existing accounts.'

@@ -1,5 +1,8 @@
 ---
 - import_playbook: docker.yml
-- import_playbook: application.yml
+- import_playbook: environment.yml
 - import_playbook: https.yml
+- import_playbook: identity.yml
+- import_playbook: application.yml
+- import_playbook: verify.yml
 - import_playbook: deploy-access.yml

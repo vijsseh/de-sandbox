@@ -107,3 +107,72 @@
         name: certbot.timer
         state: started
         enabled: true
+
+    - name: Create ACME challenge directory for identity provider
+      ansible.builtin.file:
+        path: /var/www/letsencrypt
+        state: directory
+        mode: "0755"
+
+    - name: Check identity provider TLS certificate
+      ansible.builtin.stat:
+        path: /etc/letsencrypt/live/auth.dataengineerlab.online/fullchain.pem
+      register: keycloak_certificate
+
+    - name: Install initial HTTP site for identity provider
+      ansible.builtin.copy:
+        src: "{{ '../keycloak/nginx-auth.conf' if keycloak_certificate.stat.exists else '../keycloak/nginx-auth-http.conf' }}"
+        dest: /etc/nginx/sites-available/de-keycloak
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Enable identity provider site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/de-keycloak
+        dest: /etc/nginx/sites-enabled/de-keycloak
+        state: link
+
+    - name: Validate HTTP configuration before requesting identity certificate
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Reload identity provider HTTP site
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded
+      when: not keycloak_certificate.stat.exists
+
+    - name: Obtain identity provider TLS certificate
+      ansible.builtin.command:
+        argv:
+          - certbot
+          - certonly
+          - --webroot
+          - -w
+          - /var/www/letsencrypt
+          - -d
+          - auth.dataengineerlab.online
+          - --non-interactive
+          - --agree-tos
+          - --email
+          - "{{ letsencrypt_email }}"
+      when: not keycloak_certificate.stat.exists
+
+    - name: Install identity provider HTTPS site
+      ansible.builtin.copy:
+        src: ../keycloak/nginx-auth.conf
+        dest: /etc/nginx/sites-available/de-keycloak
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+
+    - name: Validate complete HTTPS configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Reload complete HTTPS configuration
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded

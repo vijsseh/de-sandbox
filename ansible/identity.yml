@@ -1,0 +1,56 @@
+---
+- name: Prepare identity provider before starting OIDC applications
+  hosts: de_servers
+  become: true
+
+  tasks:
+    - name: Start Keycloak and wait for its database and realm import
+      ansible.builtin.command: docker compose up -d --wait --wait-timeout 300 keycloak
+      args:
+        chdir: /opt/de-sandbox
+
+    - name: Verify publicly reachable OIDC discovery over HTTPS
+      ansible.builtin.uri:
+        url: https://auth.dataengineerlab.online/realms/lab/.well-known/openid-configuration
+        return_content: true
+        status_code: 200
+      register: keycloak_discovery
+      until: >-
+        keycloak_discovery.status | default(0) == 200 and
+        (keycloak_discovery.json.issuer | default('')) == 'https://auth.dataengineerlab.online/realms/lab'
+      retries: 12
+      delay: 5
+
+    - name: Check durable initial account bootstrap state
+      ansible.builtin.stat:
+        path: /root/de-sandbox-keycloak/accounts.json
+      register: keycloak_bootstrap_state
+
+    - name: Create or resume initial accounts without resetting existing passwords
+      ansible.builtin.command:
+        argv:
+          - python3
+          - /opt/de-sandbox/keycloak/bootstrap_accounts.py
+          - --env-file
+          - /opt/de-sandbox/.env
+          - --state-file
+          - /root/de-sandbox-keycloak/accounts.json
+          - --admin-name
+          - "{{ keycloak_initial_admin | default('lab-owner') }}"
+          - --student-name
+          - "{{ keycloak_initial_student | default('labstudent') }}"
+      register: keycloak_accounts
+      changed_when: keycloak_accounts.rc == 0 and (keycloak_accounts.stdout | from_json).changed
+      no_log: true
+      when: >-
+        keycloak_create_initial_accounts | default(
+          keycloak_bootstrap_state.stat.exists or
+          not (sandbox_environment.oidc_enabled | default(true))
+        ) | bool
+
+    - name: Enable OIDC after the identity provider and accounts are ready
+      ansible.builtin.command:
+        argv: [python3, /opt/de-sandbox/keycloak/configure_env.py, /opt/de-sandbox/.env, --activate]
+      register: keycloak_activation
+      changed_when: keycloak_activation.rc == 0 and (keycloak_activation.stdout | from_json).changed
+      no_log: true
