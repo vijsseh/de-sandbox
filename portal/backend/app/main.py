@@ -187,6 +187,11 @@ def grant_airflow_dag_access(username: str, dag_id: str) -> None:
         if update.status_code in (200, 201):
             return
         if update.status_code not in (400, 404) or attempt == 14:
+            logger.warning(
+                "Airflow DAG permission update failed: status=%s body=%s",
+                update.status_code,
+                update.text[:500],
+            )
             break
         time.sleep(2)
     raise HTTPException(status_code=502, detail="Airflow DAG permissions failed")
