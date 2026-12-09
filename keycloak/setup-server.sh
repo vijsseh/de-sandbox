@@ -19,6 +19,18 @@ case "${1:-prepare}" in
       certbot certonly --webroot -w /var/www/letsencrypt -d auth.dataengineerlab.online \
         --non-interactive --agree-tos --register-unsafely-without-email
     fi
+    cp -n /etc/nginx/sites-available/dataengineerlab.online /root/de-sandbox-oidc-backup/nginx.conf
+    python3 - <<'PYTHON'
+from pathlib import Path
+path = Path('/etc/nginx/sites-available/dataengineerlab.online')
+source = path.read_text()
+anchor = '        proxy_pass http://127.0.0.1:8089;'
+addition = '\n        proxy_hide_header X-Frame-Options;\n        add_header Content-Security-Policy "frame-ancestors \'self\' https://dataengineerlab.online" always;'
+if anchor + addition not in source:
+    if source.count(anchor) != 1:
+        raise SystemExit('Kafka UI proxy location must be reviewed before updating Nginx')
+    path.write_text(source.replace(anchor, anchor + addition))
+PYTHON
     install -m 644 keycloak/nginx-auth.conf /etc/nginx/sites-available/de-keycloak
     ln -sfn /etc/nginx/sites-available/de-keycloak /etc/nginx/sites-enabled/de-keycloak
     nginx -t
