@@ -32,6 +32,71 @@ x-airflow-common: &airflow-common
     - database-network
 
 services:
+  keycloak-db:
+    image: postgres:16-alpine
+    profiles: [identity]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    networks: [identity-network]
+    mem_limit: 512m
+    cpus: 0.5
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: [identity]
+    command: [start, --import-realm]
+    restart: unless-stopped
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+      KC_HOSTNAME: https://auth.dataengineerlab.online
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-bootstrap-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      PORTAL_OIDC_CLIENT_SECRET: ${PORTAL_OIDC_CLIENT_SECRET:-}
+      JUPYTERHUB_OIDC_CLIENT_SECRET: ${JUPYTERHUB_OIDC_CLIENT_SECRET:-}
+      AIRFLOW_OIDC_CLIENT_SECRET: ${AIRFLOW_OIDC_CLIENT_SECRET:-}
+      KAFKA_UI_OIDC_CLIENT_SECRET: ${KAFKA_UI_OIDC_CLIENT_SECRET:-}
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3; read -r status <&3; [[ \"$$status\" == *'200'* ]]"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    ports: ["127.0.0.1:8180:8080"]
+    volumes:
+      - ./keycloak/lab-realm.json:/opt/keycloak/data/import/lab-realm.json:ro
+    networks: [identity-network]
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   hub:
     build:
       context: .
@@ -46,6 +111,9 @@ services:
       - /etc/jupyterhub/jupyterhub_config.py
     environment:
       JUPYTERHUB_PROVISIONING_TOKEN: ${JUPYTERHUB_PROVISIONING_TOKEN}
+      OIDC_ENABLED: ${OIDC_ENABLED:-false}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-https://auth.dataengineerlab.online/realms/lab}
+      OIDC_CLIENT_SECRET: ${JUPYTERHUB_OIDC_CLIENT_SECRET:-}
     expose:
       - "8000"
     ports:
@@ -135,6 +203,8 @@ services:
         max-file: "3"
 
   kafka-ui:
+    volumes:
+      - ./keycloak/kafka-ui.yml:/etc/kafbat/oidc.yml:ro
     image: ghcr.io/kafbat/kafka-ui:latest
     container_name: de-kafka-ui
     restart: unless-stopped
@@ -145,7 +215,10 @@ services:
     environment:
       KAFKA_CLUSTERS_0_NAME: de-sandbox
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
-      AUTH_TYPE: LOGIN_FORM
+      AUTH_TYPE: ${KAFKA_UI_AUTH_TYPE:-LOGIN_FORM}
+      SPRING_CONFIG_ADDITIONAL_LOCATION: ${KAFKA_UI_OIDC_CONFIG:-optional:file:/etc/kafbat/disabled.yml}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-https://auth.dataengineerlab.online/realms/lab}
+      OIDC_CLIENT_SECRET: ${KAFKA_UI_OIDC_CLIENT_SECRET:-}
       SPRING_SECURITY_USER_NAME: ${KAFKA_UI_USERNAME:?KAFKA_UI_USERNAME is required}
       SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD:?KAFKA_UI_PASSWORD is required}
 
@@ -228,6 +301,16 @@ services:
 
   airflow-webserver:
     <<: *airflow-common
+    environment:
+      <<: *airflow-common-environment
+      OIDC_ENABLED: ${OIDC_ENABLED:-false}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-https://auth.dataengineerlab.online/realms/lab}
+      OIDC_CLIENT_SECRET: ${AIRFLOW_OIDC_CLIENT_SECRET:-}
+    volumes:
+      - airflow_uploaded_dags:/opt/airflow/dags:ro
+      - ./airflow/plugins:/opt/airflow/plugins
+      - airflow_logs:/opt/airflow/logs
+      - ./airflow/config/webserver_config.py:/opt/airflow/webserver_config.py:ro
     container_name: de-airflow-webserver
     command: webserver
     restart: unless-stopped
@@ -278,6 +361,10 @@ services:
     container_name: de-portal-backend
     restart: unless-stopped
     environment:
+      OIDC_ENABLED: ${OIDC_ENABLED:-false}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-https://auth.dataengineerlab.online/realms/lab}
+      OIDC_CLIENT_SECRET: ${PORTAL_OIDC_CLIENT_SECRET:-}
+      OIDC_SESSION_SECRET: ${PORTAL_OIDC_SESSION_SECRET:-}
       DATABASE_URL: postgresql+psycopg://portal:${PORTAL_DB_PASSWORD:?PORTAL_DB_PASSWORD is required}@portal-db:5432/portal
       PORTAL_BASE_URL: ${PORTAL_BASE_URL:?PORTAL_BASE_URL is required}
       JUPYTERHUB_URL: ${JUPYTERHUB_URL:?JUPYTERHUB_URL is required}
@@ -341,6 +428,7 @@ services:
       retries: 5
 
 volumes:
+  keycloak_db_data:
   hub_data:
   kafka_data:
   airflow_db_data:
@@ -349,6 +437,8 @@ volumes:
   portal_uploads:
   portal_db_data:
 networks:
+  identity-network:
+    driver: bridge
   student-network:
     name: de-sandbox-net
     driver: bridge

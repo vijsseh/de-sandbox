@@ -7,3 +7,7 @@ bcrypt==5.0.0
 kafka-python-ng==2.2.3
 psycopg[binary]==3.2.3
 requests==2.32.3
+
+authlib==1.9.11
+httpx==0.28.1
+itsdangerous==2.2.0
