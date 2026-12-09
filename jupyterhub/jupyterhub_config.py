@@ -56,6 +56,20 @@ c.JupyterHub.extra_handlers = [(r"/api/provision/users", ProvisionUserHandler)]
 
 c.JupyterHub.bind_url = "http://0.0.0.0:8000"
 
+# Hub login and single-user JupyterLab both default to denying iframe embedding.
+# Trust only our HTTPS portal and same-origin frames; retain all auth/XSRF checks.
+portal_frame_policy = "frame-ancestors 'self' https://dataengineerlab.online"
+c.JupyterHub.tornado_settings = {
+    "headers": {
+        "Content-Security-Policy": portal_frame_policy + "; report-uri /hub/security/csp-report",
+    },
+}
+c.Spawner.args = [
+    "--ServerApp.tornado_settings=" + json.dumps({
+        "headers": {"Content-Security-Policy": portal_frame_policy},
+    }),
+]
+
 # Адрес, по которому студенческие контейнеры
 # смогут обращаться к Hub внутри Docker-сети.
 c.JupyterHub.hub_bind_url = "http://0.0.0.0:8081"
