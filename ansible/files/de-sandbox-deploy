@@ -23,12 +23,13 @@ docker build \
     -f images/student/Dockerfile \
     .
 
+echo "=== Updating services ==="
+docker compose up -d --build --force-recreate
+
 echo "=== Preparing uploaded DAG volume ==="
 docker compose run --rm --no-deps --user root portal-backend \
     sh -c 'mkdir -p /app/airflow-dags && chown -R 10001:10001 /app/airflow-dags && find /app/airflow-dags -type d -exec chmod 755 {} + && find /app/airflow-dags -type f -exec chmod 644 {} +'
-
-echo "=== Updating services ==="
-docker compose up -d --build --force-recreate
+docker compose restart portal-backend
 
 echo "=== Current containers ==="
 docker compose ps
