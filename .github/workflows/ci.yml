@@ -81,9 +81,47 @@ jobs:
       - name: Test Jupyter embedding policy
         run: python -m unittest discover -s tests -v
 
+  oidc-tests:
+    name: Test portal OIDC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r portal/backend/requirements.txt pytest==8.3.5
+      - run: PYTHONPATH=portal/backend pytest -q portal/backend/tests
+      - run: bash -n keycloak/setup-server.sh
+
+  oidc-integration:
+    name: Test Keycloak and Airflow integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare isolated Keycloak
+        run: |
+          cp .env.example /tmp/ci-keycloak.env
+          python keycloak/configure_env.py /tmp/ci-keycloak.env
+          docker compose --env-file /tmp/ci-keycloak.env -p oidc-ci --profile identity up -d --wait --wait-timeout 300 keycloak
+      - name: Test all four authorization-code clients
+        run: |
+          pip install requests==2.32.3
+          python keycloak/test_login.py /tmp/ci-keycloak.env
+      - name: Test actual Airflow security manager
+        run: |
+          docker build -t airflow-oidc-check -f images/airflow/Dockerfile .
+          docker run --rm --entrypoint python airflow-oidc-check -m pip check
+          docker run --rm -e OIDC_ENABLED=true -e OIDC_ISSUER_URL=https://auth.dataengineerlab.online/realms/lab -e OIDC_CLIENT_SECRET=test -e AIRFLOW__CORE__LOAD_EXAMPLES=false -v "$PWD/airflow/config/webserver_config.py:/opt/airflow/webserver_config.py:ro" -v "$PWD/airflow/tests/check_oidc_runtime.py:/tmp/check.py:ro" --entrypoint python airflow-oidc-check /tmp/check.py
+      - name: Stop isolated services
+        if: always()
+        run: docker compose --env-file /tmp/ci-keycloak.env -p oidc-ci --profile identity down -v
+
   create-pr:
     name: Create Pull Request
-    needs: validate
+    needs: [validate, oidc-tests, oidc-integration]
     runs-on: ubuntu-latest
 
     steps:

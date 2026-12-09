@@ -14,16 +14,23 @@ from urllib.parse import quote
 from fastapi import Cookie, FastAPI, File, Header, HTTPException, Response, UploadFile
 import bcrypt
 from sqlalchemy import select
-from .db import DagUpload, Invite, PortalSession, Student, build_database
+from .db import DagUpload, Invite, OidcIdentity, PortalSession, Student, build_database
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 from kafka import KafkaProducer
 import requests
+from starlette.middleware.sessions import SessionMiddleware
+from . import oidc
 
 logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
+    oidc_enabled: bool = False
+    oidc_issuer_url: str = "https://auth.dataengineerlab.online/realms/lab"
+    oidc_client_id: str = "portal"
+    oidc_client_secret: str = ""
+    oidc_session_secret: str = ""
     database_url: str = "sqlite:///./portal.db"
     portal_base_url: str = "http://localhost:5173"
     jupyterhub_url: str = "https://jupyter.dataengineerlab.online"
@@ -53,6 +60,11 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Student Portal API", version="0.1.0", lifespan=lifespan)
+oidc.configure(settings)
+if settings.oidc_enabled:
+    app.add_middleware(SessionMiddleware, secret_key=settings.oidc_session_secret,
+                       session_cookie="oidc_flow", max_age=600, same_site="lax", https_only=True)
+app.include_router(oidc.router)
 
 
 class InviteResponse(BaseModel):
@@ -83,6 +95,8 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, password_hash: str) -> bool:
+    if password_hash == "!oidc-only":
+        return False
     return bcrypt.checkpw(password_digest(password), password_hash.encode("ascii"))
 
 
@@ -91,11 +105,13 @@ def current_student(session_token: str | None):
         raise HTTPException(status_code=401, detail="Authentication required")
     with SessionLocal() as db:
         session = db.get(PortalSession, token_hash(session_token))
-        if not session or session.expires_at < datetime.now(timezone.utc):
+        if not session or session.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
             raise HTTPException(status_code=401, detail="Session expired")
         student = db.get(Student, session.username)
         if not student:
             raise HTTPException(status_code=401, detail="Student not found")
+        if settings.oidc_enabled and not db.scalar(select(OidcIdentity).where(OidcIdentity.username == student.username)):
+            raise HTTPException(status_code=401, detail="Please sign in with Keycloak")
         return student
 
 
@@ -164,6 +180,12 @@ def grant_airflow_dag_access(username: str, dag_id: str) -> None:
     role_name = f"student_{username}"
     role_url = f"{base}/roles/{quote(role_name, safe='')}"
     role_response = requests.get(role_url, auth=auth, timeout=10)
+    if role_response.status_code == 404 and settings.oidc_enabled:
+        created = requests.post(f"{base}/roles", auth=auth,
+                                json={"name": role_name, "actions": []}, timeout=10)
+        if created.status_code not in (200, 201, 409):
+            raise HTTPException(status_code=502, detail="Airflow role creation failed")
+        role_response = requests.get(role_url, auth=auth, timeout=10)
     if role_response.status_code != 200:
         raise HTTPException(status_code=502, detail="Airflow role lookup failed")
     role = role_response.json()
@@ -249,6 +271,8 @@ def create_invite(x_admin_token: str | None = Header(default=None)) -> InviteRes
 
 @app.post("/api/invites/{token}/register")
 def register(token: str, request: RegistrationRequest) -> dict[str, str]:
+    if settings.oidc_enabled:
+        raise HTTPException(409, "Accounts are managed in Keycloak; use single sign-on")
     with SessionLocal.begin() as db:
         invite = db.get(Invite, token_hash(token))
         if not invite or invite.used or invite.expires_at < datetime.now(timezone.utc):
@@ -265,6 +289,8 @@ def register(token: str, request: RegistrationRequest) -> dict[str, str]:
 
 @app.post("/api/login")
 def login(request: LoginRequest, response: Response) -> dict[str, str]:
+    if settings.oidc_enabled:
+        raise HTTPException(409, "Use single sign-on")
     with SessionLocal.begin() as db:
         student = db.get(Student, request.username)
         if not student or not verify_password(request.password, student.password_hash):
@@ -281,7 +307,7 @@ def logout(response: Response, portal_session: str | None = Cookie(default=None)
         with SessionLocal.begin() as db:
             db.query(PortalSession).filter_by(token_hash=token_hash(portal_session)).delete()
     response.delete_cookie("portal_session")
-    return {"status": "logged_out"}
+    return {"status": "logged_out", **({"logout_url": oidc.logout_url(settings)} if settings.oidc_enabled else {})}
 
 
 @app.get("/api/me")
