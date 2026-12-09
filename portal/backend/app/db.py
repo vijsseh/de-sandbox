@@ -29,6 +29,14 @@ class PortalSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class DagUpload(Base):
+    __tablename__ = "dag_uploads"
+    dag_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    username: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    filename: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 def build_database(url: str):
     engine = create_engine(url, pool_pre_ping=True)
     Base.metadata.create_all(engine)

@@ -4,14 +4,16 @@ import hashlib
 import json
 import logging
 import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import asynccontextmanager
+from urllib.parse import quote
 
 from fastapi import Cookie, FastAPI, File, Header, HTTPException, Response, UploadFile
 import bcrypt
 from sqlalchemy import select
-from .db import Invite, PortalSession, Student, build_database
+from .db import DagUpload, Invite, PortalSession, Student, build_database
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 from kafka import KafkaProducer
@@ -115,14 +117,74 @@ def provision_airflow_user(username: str, password: str) -> None:
         return
     if not settings.airflow_admin_username or not settings.airflow_admin_password:
         raise HTTPException(status_code=503, detail="Airflow provisioning is not configured")
+    role_name = f"student_{username}"
+    base = settings.airflow_api_url.rstrip("/")
+    auth = (settings.airflow_admin_username, settings.airflow_admin_password)
+    viewer = requests.get(f"{base}/roles/Viewer", auth=auth, timeout=10)
+    if viewer.status_code != 200:
+        raise HTTPException(status_code=502, detail="Airflow Viewer role lookup failed")
+    role_response = requests.post(
+        f"{base}/roles",
+        auth=auth,
+        json={"name": role_name, "actions": viewer.json().get("actions", [])},
+        timeout=10,
+    )
+    if role_response.status_code not in (200, 201, 409):
+        raise HTTPException(status_code=502, detail="Airflow role provisioning failed")
+    if role_response.status_code == 409:
+        role_update = requests.patch(
+            f"{base}/roles/{quote(role_name, safe='')}",
+            auth=auth,
+            json={"name": role_name, "actions": viewer.json().get("actions", [])},
+            timeout=10,
+        )
+        if role_update.status_code not in (200, 201):
+            raise HTTPException(status_code=502, detail="Airflow role update failed")
+
     response = requests.post(
         f"{settings.airflow_api_url.rstrip('/')}/users",
         auth=(settings.airflow_admin_username, settings.airflow_admin_password),
-        json={"username": username, "first_name": username, "last_name": "Student", "email": f"{username}@dataengineerlab.online", "password": password, "roles": [{"name": "Viewer"}]},
+        json={"username": username, "first_name": username, "last_name": "Student", "email": f"{username}@dataengineerlab.online", "password": password, "roles": [{"name": role_name}]},
         timeout=10,
     )
     if response.status_code not in (200, 201, 409):
         raise HTTPException(status_code=502, detail="Airflow user provisioning failed")
+
+
+def grant_airflow_dag_access(username: str, dag_id: str) -> None:
+    if not settings.airflow_provisioning_enabled:
+        return
+    auth = (settings.airflow_admin_username, settings.airflow_admin_password)
+    base = settings.airflow_api_url.rstrip("/")
+    role_name = f"student_{username}"
+    role_url = f"{base}/roles/{quote(role_name, safe='')}"
+    role_response = requests.get(role_url, auth=auth, timeout=10)
+    if role_response.status_code != 200:
+        raise HTTPException(status_code=502, detail="Airflow role lookup failed")
+    role = role_response.json()
+    actions = role.get("actions", [])
+    existing = {
+        (item.get("action", {}).get("name"), item.get("resource", {}).get("name"))
+        for item in actions
+    }
+    resource_name = f"DAG:{dag_id}"
+    for action_name in ("can_read", "can_edit", "can_access_menu"):
+        permission = (action_name, resource_name)
+        if permission not in existing:
+            actions.append({
+                "action": {"name": action_name},
+                "resource": {"name": resource_name},
+            })
+    payload = {"name": role_name, "actions": actions}
+    update = None
+    for attempt in range(6):
+        update = requests.patch(role_url, auth=auth, json=payload, timeout=10)
+        if update.status_code in (200, 201):
+            return
+        if update.status_code not in (400, 404) or attempt == 5:
+            break
+        time.sleep(2)
+    raise HTTPException(status_code=502, detail="Airflow DAG permissions failed")
 
 
 def provision_jupyterhub_user(username: str, password: str) -> None:
@@ -220,9 +282,21 @@ async def upload_dag(file: UploadFile = File(...), portal_session: str | None = 
         raise HTTPException(status_code=400, detail=f"DAG validation failed: {exc}") from exc
     upload_dir = Path(settings.dag_upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = Path(file.filename).name
+    original_name = Path(file.filename).name
+    safe_stem = Path(original_name).stem.replace("-", "_")
+    safe_suffix = Path(original_name).suffix.lower()
+    safe_name = f"{student.username}__{safe_stem}{safe_suffix}"
+    dag_id = Path(safe_name).stem
     destination = upload_dir / safe_name
     destination.write_bytes(content)
+    with SessionLocal.begin() as db:
+        db.merge(DagUpload(
+            dag_id=dag_id,
+            username=student.username,
+            filename=safe_name,
+            created_at=datetime.now(timezone.utc),
+        ))
+    grant_airflow_dag_access(student.username, dag_id)
     publish_event("dag.validated", {"filename": safe_name, "valid": True})
     publish_event("dag.published", {"filename": safe_name})
-    return {"filename": safe_name, "status": "published", "published": True}
+    return {"filename": safe_name, "dag_id": dag_id, "status": "published", "published": True}
