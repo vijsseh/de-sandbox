@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import ast
 import json
 import logging
 import secrets
@@ -191,6 +192,19 @@ def grant_airflow_dag_access(username: str, dag_id: str) -> None:
     raise HTTPException(status_code=502, detail="Airflow DAG permissions failed")
 
 
+def extract_dag_id(content: bytes, fallback: str) -> str:
+    try:
+        tree = ast.parse(content.decode("utf-8"))
+    except (UnicodeDecodeError, SyntaxError):
+        return fallback
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            for keyword in node.keywords:
+                if keyword.arg == "dag_id" and isinstance(keyword.value, ast.Constant) and isinstance(keyword.value.value, str):
+                    return keyword.value.value
+    return fallback
+
+
 def provision_jupyterhub_user(username: str, password: str) -> None:
     if not settings.jupyterhub_provisioning_enabled:
         return
@@ -290,7 +304,7 @@ async def upload_dag(file: UploadFile = File(...), portal_session: str | None = 
     safe_stem = Path(original_name).stem.replace("-", "_")
     safe_suffix = Path(original_name).suffix.lower()
     safe_name = f"{student.username}__{safe_stem}{safe_suffix}"
-    dag_id = Path(safe_name).stem
+    dag_id = extract_dag_id(content, Path(safe_name).stem)
     destination = upload_dir / safe_name
     destination.write_bytes(content)
     with SessionLocal.begin() as db:
