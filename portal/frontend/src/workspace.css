@@ -1,0 +1,6 @@
+.workspace-tabs{display:flex;gap:8px;padding:6px;background:#111a30;border:1px solid #263354;border-radius:12px;overflow:auto}
+.workspace-tab{border:0;background:transparent;color:#9aa7c7;padding:11px 16px;border-radius:8px;white-space:nowrap;cursor:pointer}
+.workspace-tab.active{background:#7169ff;color:white}
+.workspace-panel{margin:16px 0;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px;background:#151d34;border:1px solid #33467a;border-radius:16px}
+.workspace-panel h2{margin:6px 0}.workspace-panel p:not(.eyebrow){color:#9aa7c7}
+.open-service{color:white;background:#2e3e76;padding:12px 16px;border-radius:10px;text-decoration:none;white-space:nowrap}
