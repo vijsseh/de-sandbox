@@ -155,7 +155,7 @@ c.DockerSpawner.notebook_dir = "/home/jovyan/work"
 c.DockerSpawner.extra_host_config = {
     "cap_drop": ["ALL"],
     "security_opt": ["no-new-privileges:true"],
-    "pids_limit": 256,
+    "pids_limit": 512,
 }
 
 # Сразу открываем JupyterLab.
@@ -165,5 +165,5 @@ c.Spawner.default_url = "/lab"
 # Ограничения ресурсов
 # -------------------------
 
-c.Spawner.mem_limit = "1.5G"
-c.Spawner.cpu_limit = 1.0
+c.Spawner.mem_limit = "2.5G"
+c.Spawner.cpu_limit = 2
