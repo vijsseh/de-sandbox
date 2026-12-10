@@ -118,6 +118,8 @@ c.DockerSpawner.use_internal_ip = True
 c.DockerSpawner.name_template = "de-{username}"
 
 c.DockerSpawner.environment = {
+    # Spark reads this before starting its UI; the normal Jupyter proxy strips the prefix.
+    "APPLICATION_WEB_PROXY_BASE": lambda spawner: f"{spawner.server.base_url.rstrip('/')}/proxy/4040",
     "SPARK_LOCAL_HOSTNAME": lambda spawner: f"de-{spawner.user.name}",
     "S3_ENDPOINT": os.environ.get("S3_ENDPOINT", ""),
     "S3_REGION": os.environ.get("S3_REGION", ""),
