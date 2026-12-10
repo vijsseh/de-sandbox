@@ -65,6 +65,15 @@ class EmbeddingPolicyTests(unittest.TestCase):
         self.assertNotIn("disable_check_xsrf", settings)
         self.assertNotIn("allow_origin", settings)
 
+    def test_student_containers_receive_read_only_lessons(self):
+        volumes = self.config.DockerSpawner.volumes
+        lessons_mount = next(
+            value for key, value in volumes.items()
+            if key.endswith("/jupyterhub/lessons")
+        )
+        self.assertEqual(lessons_mount["bind"], "/home/jovyan/work/lessons")
+        self.assertEqual(lessons_mount["mode"], "ro")
+
 
 if __name__ == "__main__":
     unittest.main()
