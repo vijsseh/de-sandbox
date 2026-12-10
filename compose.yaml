@@ -46,12 +46,14 @@ services:
       - /etc/jupyterhub/jupyterhub_config.py
     environment:
       JUPYTERHUB_PROVISIONING_TOKEN: ${JUPYTERHUB_PROVISIONING_TOKEN}
+      LESSONS_HOST_PATH: ${LESSONS_HOST_PATH:-/opt/de-sandbox/jupyterhub/lessons}
     expose:
       - "8000"
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./jupyterhub/jupyterhub_config.py:/etc/jupyterhub/jupyterhub_config.py:ro
+      - ./jupyterhub/lessons:/opt/de-sandbox/jupyterhub/lessons:ro
 
       - /var/run/docker.sock:/var/run/docker.sock
 

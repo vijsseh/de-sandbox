@@ -2,6 +2,7 @@ import os
 import re
 import json
 import secrets
+from pathlib import Path
 
 from jupyterhub.handlers import BaseHandler
 from tornado.web import HTTPError
@@ -126,7 +127,14 @@ c.DockerSpawner.remove = True
 
 # Отдельный Docker volume для каждого студента.
 c.DockerSpawner.volumes = {
-    "de-sandbox-user-{username}": "/home/jovyan/work"
+    "de-sandbox-user-{username}": "/home/jovyan/work",
+    os.environ.get(
+        "LESSONS_HOST_PATH",
+        str(Path(__file__).resolve().parent / "lessons"),
+    ): {
+        "bind": "/home/jovyan/work/lessons",
+        "mode": "ro",
+    },
 }
 
 c.DockerSpawner.notebook_dir = "/home/jovyan/work"
