@@ -33,4 +33,6 @@ def test_spark_defaults_avoid_fixed_port_collisions():
     assert "spark.master                     local[2]" in config
     assert "spark.driver.port                0" in config
     assert "spark.blockManager.port          0" in config
-    assert "spark.ui.port                    0" in config
+    assert "spark.ui.port                    4040" in config
+    assert "spark.ui.reverseProxy            false" in config
+    assert "spark.port.maxRetries            0" in config
