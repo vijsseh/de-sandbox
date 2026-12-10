@@ -27,7 +27,7 @@ class SparkExampleTests(unittest.TestCase):
         self.assertIn(".format(\"parquet\")", code)
         self.assertIn("s3a://", code)
         self.assertNotIn("AWS_SECRET_ACCESS_KEY", code)
-        self.assertNotIn("KAFKA_PASSWORD", code)
+        self.assertIn("os.environ[\"KAFKA_PASSWORD\"]", code)
 
     def test_spark_dependencies_include_kafka_and_s3a(self):
         pom = (ROOT / "spark/dependencies/pom.xml").read_text()
