@@ -22,6 +22,8 @@ def test_kafka_lesson_is_non_aggregating_and_uses_local_two():
     assert '.option("kafka.bootstrap.servers", "kafka:9092")' in source
     assert '.option("subscribe", "orders")' in source
     assert '.format("console")' in source
+    assert '.format("parquet")' in source
+    assert 's3a://' in source
     assert ".groupBy(" not in source
     assert "awaitTermination" in source
 
