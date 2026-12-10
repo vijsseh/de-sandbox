@@ -118,7 +118,19 @@ c.DockerSpawner.use_internal_ip = True
 c.DockerSpawner.name_template = "de-{username}"
 
 c.DockerSpawner.environment = {
-    "SPARK_LOCAL_HOSTNAME": lambda spawner: f"de-{spawner.user.name}"
+    "SPARK_LOCAL_HOSTNAME": lambda spawner: f"de-{spawner.user.name}",
+    "S3_ENDPOINT": os.environ.get("S3_ENDPOINT", ""),
+    "S3_REGION": os.environ.get("S3_REGION", ""),
+    "S3_PATH_STYLE": os.environ.get("S3_PATH_STYLE", "false"),
+    "S3_BUCKET": os.environ.get("S3_BUCKET", ""),
+    "S3_ACCESS_KEY": os.environ.get("S3_ACCESS_KEY", ""),
+    "S3_SECRET_KEY": os.environ.get("S3_SECRET_KEY", ""),
+    "KAFKA_BOOTSTRAP_SERVERS": os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092"),
+    "KAFKA_TOPIC": os.environ.get("KAFKA_TOPIC", "orders"),
+    "KAFKA_SECURITY_PROTOCOL": os.environ.get("KAFKA_SECURITY_PROTOCOL", "PLAINTEXT"),
+    "KAFKA_SASL_MECHANISM": os.environ.get("KAFKA_SASL_MECHANISM", ""),
+    "KAFKA_USERNAME": os.environ.get("KAFKA_USERNAME", ""),
+    "KAFKA_PASSWORD": os.environ.get("KAFKA_PASSWORD", ""),
 }
 
 # Удаляем контейнер после остановки,
