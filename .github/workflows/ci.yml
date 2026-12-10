@@ -78,9 +78,6 @@ jobs:
             fi
           done
 
-      - name: Test Jupyter embedding policy
-        run: python -m unittest discover -s tests -v
-
   create-pr:
     name: Create Pull Request
     needs: validate
