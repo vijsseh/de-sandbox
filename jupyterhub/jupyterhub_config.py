@@ -2,6 +2,7 @@ import os
 import re
 import json
 import secrets
+import sys
 from pathlib import Path
 
 from jupyterhub.handlers import BaseHandler
@@ -78,6 +79,25 @@ c.JupyterHub.hub_connect_url = "http://hub:8081"
 
 # База пользователей JupyterHub.
 c.JupyterHub.db_url = "sqlite:////srv/jupyterhub/jupyterhub.sqlite"
+
+# Hub-managed service: stop idle servers after 1 hour, all servers after 3 hours.
+# Includes admin notebooks; user accounts and persistent volumes are retained.
+c.JupyterHub.services = [{
+    "name": "idle-culler",
+    "command": [
+        sys.executable, "-m", "jupyterhub_idle_culler",
+        "--timeout=3600",
+        "--max-age=10800",
+        "--cull-every=60",
+        "--cull-admin-users=True",
+        "--cull-users=False",
+    ],
+}]
+c.JupyterHub.load_roles = [{
+    "name": "idle-culler",
+    "services": ["idle-culler"],
+    "scopes": ["list:users", "read:users:activity", "read:servers", "delete:servers"],
+}]
 
 # -------------------------
 # Авторизация (только локальный тест)
