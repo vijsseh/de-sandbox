@@ -1,0 +1,13 @@
+<clickhouse>
+    <!-- Keep background threads within the small teaching container's PID budget. -->
+    <background_schedule_pool_size>32</background_schedule_pool_size>
+    <background_buffer_flush_schedule_pool_size>8</background_buffer_flush_schedule_pool_size>
+    <background_message_broker_schedule_pool_size>8</background_message_broker_schedule_pool_size>
+    <background_distributed_schedule_pool_size>8</background_distributed_schedule_pool_size>
+    <max_server_memory_usage>1610612736</max_server_memory_usage>
+    <logger>
+        <level>warning</level>
+        <size>10M</size>
+        <count>3</count>
+    </logger>
+</clickhouse>

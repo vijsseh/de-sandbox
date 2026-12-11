@@ -15,6 +15,7 @@ from fastapi import Cookie, FastAPI, File, Header, HTTPException, Response, Uplo
 import bcrypt
 from sqlalchemy import select
 from .db import DagUpload, Invite, PortalSession, Student, build_database
+from .clickhouse import ensure_database
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 from kafka import KafkaProducer
@@ -255,6 +256,10 @@ def register(token: str, request: RegistrationRequest) -> dict[str, str]:
             raise HTTPException(status_code=410, detail="Invitation is invalid or expired")
         if db.get(Student, request.username):
             raise HTTPException(status_code=409, detail="Username is already taken")
+        try:
+            ensure_database(request.username)
+        except (requests.RequestException, ValueError):
+            raise HTTPException(status_code=503, detail="ClickHouse database provisioning failed; retry registration") from None
         provision_airflow_user(request.username, request.password)
         provision_jupyterhub_user(request.username, request.password)
         db.add(Student(username=request.username, password_hash=hash_password(request.password), created_at=datetime.now(timezone.utc)))

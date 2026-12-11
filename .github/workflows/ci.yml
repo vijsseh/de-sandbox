@@ -49,6 +49,7 @@ jobs:
           KAFKA_PRODUCER_PASSWORD=$(random_secret)
           KAFKA_PORTAL_PASSWORD=$(random_secret)
           PORTAL_DB_PASSWORD=$(random_secret)
+          CLICKHOUSE_PASSWORD=$(random_secret)
           PORTAL_ADMIN_TOKEN=$(random_secret)
           AIRFLOW_PROVISIONING_ENABLED=false
           AIRFLOW_API_URL=https://airflow.dataengineerlab.online/api/v1
