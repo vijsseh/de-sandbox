@@ -12,6 +12,23 @@ spec.loader.exec_module(module)
 
 
 class ConnectionTests(unittest.TestCase):
+    def test_clickhouse_connection_is_shared_http_connection(self):
+        session = MagicMock()
+        session.query.return_value.filter_by.return_value.first.return_value = None
+        connection = MagicMock()
+        module.ensure_clickhouse_connection(session, connection, {'CLICKHOUSE_PASSWORD': 'test'})
+        self.assertEqual(connection.call_args.kwargs, {
+            'conn_id': 'clickhouse_default', 'conn_type': 'http',
+            'host': 'http://clickhouse', 'port': 8123, 'login': 'lab', 'password': 'test',
+        })
+
+    def test_existing_clickhouse_connection_is_preserved(self):
+        session = MagicMock()
+        session.query.return_value.filter_by.return_value.first.return_value = object()
+        connection = MagicMock()
+        module.ensure_clickhouse_connection(session, connection, {})
+        connection.assert_not_called()
+
     def test_creates_only_s3_with_safe_json_encoding(self):
         session = MagicMock()
         session.query.return_value.filter_by.return_value.first.return_value = None

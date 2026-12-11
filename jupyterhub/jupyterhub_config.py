@@ -7,6 +7,7 @@ from pathlib import Path
 
 from jupyterhub.handlers import BaseHandler
 from tornado.web import HTTPError
+from tornado.httpclient import AsyncHTTPClient
 
 c = get_config()
 
@@ -137,10 +138,34 @@ c.DockerSpawner.use_internal_ip = True
 
 c.DockerSpawner.name_template = "de-{username}"
 
+
+async def provision_clickhouse_database(spawner):
+    # Also covers existing/native Hub accounts that are not in the portal DB.
+    username = spawner.user.name
+    if not re.fullmatch(r"[a-z][a-z0-9]{0,31}", username):
+        raise ValueError("Invalid ClickHouse student username")
+    password = os.environ.get("CLICKHOUSE_PASSWORD", "")
+    if not password:
+        raise ValueError("CLICKHOUSE_PASSWORD is required")
+    await AsyncHTTPClient().fetch(
+        "http://clickhouse:8123/", method="POST",
+        body=f"CREATE DATABASE IF NOT EXISTS `student_{username}`",
+        auth_username=os.environ.get("CLICKHOUSE_USER", "lab"),
+        auth_password=password, request_timeout=10,
+    )
+
+
+c.Spawner.pre_spawn_hook = provision_clickhouse_database
+
 c.DockerSpawner.environment = {
     # Spark reads this before starting its UI; the normal Jupyter proxy strips the prefix.
     "APPLICATION_WEB_PROXY_BASE": lambda spawner: f"{spawner.server.base_url.rstrip('/')}/proxy/4040",
     "SPARK_LOCAL_HOSTNAME": lambda spawner: f"de-{spawner.user.name}",
+    "CLICKHOUSE_HOST": "clickhouse",
+    "CLICKHOUSE_PORT": "8123",
+    "CLICKHOUSE_USER": os.environ.get("CLICKHOUSE_USER", "lab"),
+    "CLICKHOUSE_PASSWORD": os.environ.get("CLICKHOUSE_PASSWORD", ""),
+    "CLICKHOUSE_DATABASE": lambda spawner: f"student_{spawner.user.name}",
     "S3_ENDPOINT": os.environ.get("S3_ENDPOINT", ""),
     "S3_REGION": os.environ.get("S3_REGION", ""),
     "S3_PATH_STYLE": os.environ.get("S3_PATH_STYLE", "false"),

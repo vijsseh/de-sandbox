@@ -1,3 +1,9 @@
+x-clickhouse-environment: &clickhouse-environment
+  CLICKHOUSE_HOST: clickhouse
+  CLICKHOUSE_PORT: "8123"
+  CLICKHOUSE_USER: ${CLICKHOUSE_USER:-lab}
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD is required}
+
 x-airflow-common: &airflow-common
   build:
     context: .
@@ -30,8 +36,60 @@ x-airflow-common: &airflow-common
       max-file: "3"
   networks:
     - database-network
+    - clickhouse-network
 
 services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-lab}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD is required}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "0"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse/config.d/lab.xml:/etc/clickhouse-server/config.d/lab.xml:ro
+    networks:
+      - student-network
+      - clickhouse-network
+    mem_limit: 2g
+    cpus: 1.0
+    pids_limit: 512
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8123/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  clickhouse-init:
+    build:
+      context: ./portal/backend
+      dockerfile: Dockerfile
+    image: de-portal-backend:local
+    restart: "no"
+    command: ["python", "-m", "app.clickhouse"]
+    environment:
+      <<: *clickhouse-environment
+      DATABASE_URL: postgresql+psycopg://portal:${PORTAL_DB_PASSWORD:?PORTAL_DB_PASSWORD is required}@portal-db:5432/portal
+    networks:
+      - portal-network
+      - clickhouse-network
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      portal-db:
+        condition: service_healthy
+
   hub:
     build:
       context: .
@@ -45,6 +103,7 @@ services:
       - -f
       - /etc/jupyterhub/jupyterhub_config.py
     environment:
+      <<: *clickhouse-environment
       JUPYTERHUB_PROVISIONING_TOKEN: ${JUPYTERHUB_PROVISIONING_TOKEN}
       LESSONS_HOST_PATH: ${LESSONS_HOST_PATH:-/opt/de-sandbox/jupyterhub/lessons}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
@@ -217,7 +276,7 @@ services:
     cpus: 0.5
 
     environment:
-      <<: *airflow-common-environment
+      <<: [*airflow-common-environment, *clickhouse-environment]
       AIRFLOW_ADMIN_USERNAME: ${AIRFLOW_ADMIN_USERNAME:?AIRFLOW_ADMIN_USERNAME is required}
       AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?AIRFLOW_ADMIN_PASSWORD is required}
       AIRFLOW_ADMIN_EMAIL: ${AIRFLOW_ADMIN_EMAIL:?AIRFLOW_ADMIN_EMAIL is required}
@@ -298,6 +357,7 @@ services:
     container_name: de-portal-backend
     restart: unless-stopped
     environment:
+      <<: *clickhouse-environment
       DATABASE_URL: postgresql+psycopg://portal:${PORTAL_DB_PASSWORD:?PORTAL_DB_PASSWORD is required}@portal-db:5432/portal
       PORTAL_BASE_URL: ${PORTAL_BASE_URL:?PORTAL_BASE_URL is required}
       JUPYTERHUB_URL: ${JUPYTERHUB_URL:?JUPYTERHUB_URL is required}
@@ -321,7 +381,10 @@ services:
     networks:
       - portal-network
       - provisioning-network
+      - clickhouse-network
     depends_on:
+      clickhouse-init:
+        condition: service_completed_successfully
       portal-db:
         condition: service_healthy
     healthcheck:
@@ -361,6 +424,7 @@ services:
       retries: 5
 
 volumes:
+  clickhouse_data:
   hub_data:
   kafka_data:
   airflow_db_data:
@@ -369,6 +433,8 @@ volumes:
   portal_uploads:
   portal_db_data:
 networks:
+  clickhouse-network:
+    driver: bridge
   student-network:
     name: de-sandbox-net
     driver: bridge

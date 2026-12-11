@@ -31,12 +31,28 @@ def ensure_connections(session, connection_cls, env):
     print(f'Creating connection {conn_id}')
 
 
+def ensure_clickhouse_connection(session, connection_cls, env):
+    conn_id = 'clickhouse_default'
+    if session.query(connection_cls).filter_by(conn_id=conn_id).first() is not None:
+        print(f'Connection {conn_id} already exists; unchanged')
+        return
+    session.add(connection_cls(
+        conn_id=conn_id, conn_type='http',
+        host='http://' + env.get('CLICKHOUSE_HOST', 'clickhouse'),
+        port=int(env.get('CLICKHOUSE_PORT', '8123')),
+        login=env.get('CLICKHOUSE_USER', 'lab'),
+        password=required(env, 'CLICKHOUSE_PASSWORD'),
+    ))
+    print(f'Creating connection {conn_id}')
+
+
 def main():
     from airflow.models.connection import Connection
     from airflow.utils.session import create_session
 
     with create_session() as session:
         ensure_connections(session, Connection, os.environ)
+        ensure_clickhouse_connection(session, Connection, os.environ)
 
 
 if __name__ == '__main__':
