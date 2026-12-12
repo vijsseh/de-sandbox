@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { sparkUiUrl } from "./spark-ui";
+import { ClickHouseConsole } from "./ClickHouseConsole";
 import "./styles.css";
 import "./workspace.css";
 import "./checker.css";
@@ -10,7 +11,7 @@ const links = [
   ["JupyterHub", "https://jupyter.dataengineerlab.online", "Ноутбуки и PySpark"],
   ["Spark UI", "about:blank", "Задания и стадии Spark"],
   ["Airflow", "https://airflow.dataengineerlab.online", "DAG и расписания"],
-  ["Kafka UI", "https://kafka-admin.dataengineerlab.online", "Topics и consumer groups"],
+  ["ClickHouse", "about:blank", "SQL-консоль"],
 ];
 
 function App() {
@@ -74,11 +75,13 @@ function App() {
   const activeLink = links.find(([name]) => name === activeService) || links[0];
   const activeUrl = activeService === "Spark UI"
     ? sparkUiUrl(profile?.username)
-    : profile?.links[activeService === "JupyterHub" ? "jupyterhub" : activeService === "Airflow" ? "airflow" : "kafka_ui"] || activeLink[1];
+    : profile?.links[activeService === "JupyterHub" ? "jupyterhub" : "airflow"] || activeLink[1];
   return <main className="workspace-shell"><header className="workspace-header"><span className="logo">DE</span><span>Student Workspace</span><span className="workspace-user">{profile?.username}</span><button onClick={() => { setLoggedIn(false); fetch("/api/logout", { method: "POST", credentials: "include" }); }}>Выйти</button></header>
     <div className="workspace-layout"><nav className="workspace-sidebar" aria-label="Сервисы workspace"><p className="sidebar-title">WORKSPACE</p>{links.map(([name]) => <button className={activeService === name ? "sidebar-item active" : "sidebar-item"} aria-current={activeService === name ? "page" : undefined} onClick={() => setActiveService(name)} key={name}><span>{name === "JupyterHub" ? "▣" : name === "Airflow" ? "◈" : "◌"}</span>{name}</button>)}<button className={activeService === "DAG Checker" ? "sidebar-item active" : "sidebar-item"} aria-current={activeService === "DAG Checker" ? "page" : undefined} onClick={() => setActiveService("DAG Checker")}><span>✓</span>DAG Checker</button></nav>
       <section className="workspace-main">
+        {activeService === "ClickHouse" ? (profile && <ClickHouseConsole key={profile.username} username={profile.username} />) : <>
         {activeService === "DAG Checker" ? <section className="checker-panel"><p className="eyebrow">AIRFLOW</p><h1>DAG Checker</h1><p>Проверь и опубликуй Python DAG в Airflow.</p><div className={file ? "file-status ready" : "file-status"}>{file ? `Файл выбран: ${file.name} (${Math.ceil(file.size / 1024)} КБ)` : "Файл ещё не выбран"}</div><p className="upload-message">{message || "Выбери .py файл, чтобы начать"}</p><div className="checker-actions"><label className="upload-button">Выбрать .py файл<input type="file" accept=".py" onChange={e => { setFile(e.target.files?.[0]); setMessage(""); }} /></label><button className="checker-button" onClick={upload} disabled={!file || uploading}>{uploading ? "Публикация..." : "Проверить и опубликовать"}</button></div></section> : <section className="service-frame"><div className="frame-toolbar"><span>{activeLink[0]}</span><a href={activeUrl}>Открыть отдельно ↗</a></div><iframe title={activeLink[0]} src={activeUrl} /></section>}
+        </>}
       </section></div>
   </main>;
 }

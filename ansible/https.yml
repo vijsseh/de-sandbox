@@ -32,8 +32,7 @@
           {{ not tls_certificate.stat.exists or
              'DNS:dataengineerlab.online' not in (tls_certificate_names.stdout | default('')) or
              'DNS:jupyter.dataengineerlab.online' not in (tls_certificate_names.stdout | default('')) or
-             'DNS:airflow.dataengineerlab.online' not in (tls_certificate_names.stdout | default('')) or
-             'DNS:kafka-admin.dataengineerlab.online' not in (tls_certificate_names.stdout | default('')) }}
+             'DNS:airflow.dataengineerlab.online' not in (tls_certificate_names.stdout | default('')) }}
 
     - name: Configure initial HTTP site
       ansible.builtin.template:
@@ -79,8 +78,6 @@
           - jupyter.dataengineerlab.online
           - -d
           - airflow.dataengineerlab.online
-          - -d
-          - kafka-admin.dataengineerlab.online
       when: tls_certificate_needs_update
 
     - name: Configure HTTPS for public services

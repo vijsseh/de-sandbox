@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import ast
 import os
 import re
@@ -14,6 +15,53 @@ spec.loader.exec_module(module)
 
 
 class ClickHouseTests(unittest.TestCase):
+    @patch.object(module.requests, 'post')
+    def test_console_uses_personal_database_and_limits_results(self, post):
+        response = post.return_value
+        response.status_code = 200
+        response.iter_content.return_value = [b'{"meta":[{"name":"n"}],"data":[{"n":1}],"rows":1}']
+        result = module.execute_query('alice', 'SELECT 1 AS n', {'CLICKHOUSE_PASSWORD': 'test'})
+        self.assertEqual(result['database'], 'student_alice')
+        self.assertEqual(result['result']['data'], [{'n': 1}])
+        self.assertEqual(post.call_args.kwargs['params']['database'], 'student_alice')
+        self.assertEqual(post.call_args.kwargs['params']['max_result_rows'], 1000)
+        self.assertEqual(post.call_args.kwargs['params']['max_execution_time'], 10)
+        response.close.assert_called_once()
+
+    @patch.object(module.requests, 'post')
+    def test_console_accepts_ddl_and_rejects_empty_sql(self, post):
+        post.return_value.status_code = 200
+        post.return_value.iter_content.return_value = []
+        self.assertEqual(module.execute_query('alice', 'CREATE TABLE t (n UInt8) ENGINE=Memory',
+                                             {'CLICKHOUSE_PASSWORD': 'test'})['result'], {'text': ''})
+        with self.assertRaises(ValueError):
+            module.execute_query('alice', '   ', {'CLICKHOUSE_PASSWORD': 'test'})
+
+    @patch.object(module.requests, 'post')
+    def test_numeric_text_format_and_block_sized_limits(self, post):
+        post.return_value.status_code = 200
+        post.return_value.iter_content.return_value = [b'42\n']
+        self.assertEqual(module.execute_query('alice', 'SELECT 42 FORMAT TabSeparated',
+                         {'CLICKHOUSE_PASSWORD': 'test'})['result'], {'text': '42\n'})
+        post.return_value.iter_content.return_value = [json.dumps({
+            'meta': [{'name': 'n'}], 'data': [{'n': n} for n in range(1100)], 'rows': 1100,
+        }).encode()]
+        result = module.execute_query('alice', 'SELECT n', {'CLICKHOUSE_PASSWORD': 'test'})['result']
+        self.assertEqual(len(result['data']), 1000)
+        self.assertTrue(result['truncated'])
+
+    @patch.object(module.requests, 'post')
+    def test_console_propagates_sql_error_and_bounds_response(self, post):
+        response = post.return_value
+        response.status_code = 400
+        response.iter_content.return_value = [b'Unknown table']
+        with self.assertRaisesRegex(ValueError, 'Unknown table'):
+            module.execute_query('alice', 'SELECT * FROM missing', {'CLICKHOUSE_PASSWORD': 'test'})
+        response.status_code = 200
+        response.iter_content.return_value = [b'x' * (1024 * 1024 + 1)]
+        with self.assertRaisesRegex(ValueError, 'large'):
+            module.execute_query('alice', 'SELECT huge', {'CLICKHOUSE_PASSWORD': 'test'})
+
     def test_database_name_is_safe_and_personal(self):
         self.assertEqual(module.database_name('alice'), 'student_alice')
         for username in ('', 'alice;DROP DATABASE default', '../bob', 'a`b'):

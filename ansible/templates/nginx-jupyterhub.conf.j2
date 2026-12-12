@@ -82,7 +82,6 @@ server {
         proxy_buffering off;
     }
 }
-
 server {
     listen 80;
     server_name airflow.dataengineerlab.online;
@@ -102,36 +101,6 @@ server {
 
     location / {
         proxy_pass http://127.0.0.1:8090;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-        proxy_read_timeout 3600s;
-        proxy_send_timeout 3600s;
-        proxy_buffering off;
-    }
-}
-
-server {
-    listen 80;
-    server_name kafka-admin.dataengineerlab.online;
-
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl;
-    server_name kafka-admin.dataengineerlab.online;
-
-    ssl_certificate /etc/letsencrypt/live/dataengineerlab.online/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/dataengineerlab.online/privkey.pem;
-
-    include /etc/letsencrypt/options-ssl-nginx.conf;
-    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
-
-    location / {
-        proxy_pass http://127.0.0.1:8089;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

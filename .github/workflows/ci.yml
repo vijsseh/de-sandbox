@@ -42,8 +42,6 @@ jobs:
           AIRFLOW_WEBSERVER_SECRET_KEY=$(random_secret)
           AIRFLOW_DEFAULT_TIMEZONE=UTC
           AIRFLOW_BASE_URL=https://airflow.dataengineerlab.online
-          KAFKA_UI_USERNAME=student-readonly
-          KAFKA_UI_PASSWORD=$(random_secret)
           KAFKA_ADMIN_PASSWORD=$(random_secret)
           KAFKA_READONLY_PASSWORD=$(random_secret)
           KAFKA_PRODUCER_PASSWORD=$(random_secret)
@@ -59,7 +57,6 @@ jobs:
           JUPYTERHUB_URL=https://jupyter.dataengineerlab.online
           JUPYTERHUB_PROVISIONING_ENABLED=false
           JUPYTERHUB_PROVISIONING_TOKEN=$(random_secret)
-          KAFKA_UI_URL=https://kafka-admin.dataengineerlab.online
           KAFKA_BOOTSTRAP_SERVERS=SASL_PLAINTEXT://kafka:9092
           KAFKA_EVENTS_TOPIC=student-events
           EOF
