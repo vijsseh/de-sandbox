@@ -9,13 +9,13 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import asynccontextmanager
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fastapi import Cookie, FastAPI, File, Header, HTTPException, Response, UploadFile
 import bcrypt
 from sqlalchemy import select
 from .db import DagUpload, Invite, PortalSession, Student, build_database
-from .clickhouse import ensure_database
+from .clickhouse import ensure_database, execute_query
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings
 from kafka import KafkaProducer
@@ -29,7 +29,6 @@ class Settings(BaseSettings):
     portal_base_url: str = "http://localhost:5173"
     jupyterhub_url: str = "https://jupyter.dataengineerlab.online"
     airflow_url: str = "https://airflow.dataengineerlab.online"
-    kafka_ui_url: str = "https://kafka-admin.dataengineerlab.online"
     invite_ttl_hours: int = 48
     dag_upload_dir: str = "/app/airflow-dags"
     kafka_bootstrap_servers: str = "kafka:9092"
@@ -297,9 +296,29 @@ def dashboard(portal_session: str | None = Cookie(default=None)) -> dict:
         "links": {
             "jupyterhub": settings.jupyterhub_url,
             "airflow": settings.airflow_url,
-            "kafka_ui": settings.kafka_ui_url,
         },
     }
+
+
+class ClickHouseQuery(BaseModel):
+    sql: str = Field(min_length=1, max_length=32768)
+
+
+@app.post("/api/clickhouse/query")
+def clickhouse_query(request: ClickHouseQuery, portal_session: str | None = Cookie(default=None),
+                     origin: str | None = Header(default=None)) -> dict:
+    portal_url = urlsplit(settings.portal_base_url)
+    if origin is not None and origin != f'{portal_url.scheme}://{portal_url.netloc}':
+        raise HTTPException(status_code=403, detail='Origin is not allowed')
+    student = current_student(portal_session)
+    try:
+        return execute_query(student.username, request.sql)
+    except requests.Timeout:
+        raise HTTPException(status_code=504, detail='ClickHouse query timed out') from None
+    except (requests.RequestException, RuntimeError):
+        raise HTTPException(status_code=503, detail='ClickHouse is unavailable or not configured') from None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
 @app.post("/api/dags/upload")
