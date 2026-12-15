@@ -23,6 +23,9 @@ def test_kafka_lesson_is_non_aggregating_and_uses_local_two():
     assert ".option('subscribe', 'product_views,payments')" in source
     assert '"orders"' in source
     assert "Schema Registry" in source
+    assert 'spark.hadoop.fs.s3a.access.key' in source
+    assert 'S3_ACCESS_KEY' in source
+    assert 'S3_SECRET_KEY' in source
     assert ".format('console')" in source
     assert ".format('parquet')" in source
     assert 's3a://' in source
