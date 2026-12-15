@@ -13,6 +13,7 @@ const lessons = [
   ["08-stateful-processing.md", "Stateful Processing"],
   ["09-checkpoint-recovery.md", "Checkpoint и Recovery"],
   ["10-reconciliation-latency.md", "Reconciliation и Latency"],
+  ["streaming_lab_assignment_v3.md", "Практическое задание v3"],
 ] as const;
 
 export function Theory() {
