@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { marked } from "marked";
 
 const lessons = [
   ["README.md", "О программе"],
@@ -37,7 +38,7 @@ export function Theory() {
       <nav className="theory-nav" aria-label="Разделы теории">
         {lessons.map(([file, title], index) => <button key={file} className={selected === file ? "theory-link active" : "theory-link"} onClick={() => { setSelected(file); setError(""); }}><span>{index === 0 ? "⌂" : String(index).padStart(2, "0")}</span>{title}</button>)}
       </nav>
-      <article className="theory-content" aria-live="polite">{error ? <p>{error}</p> : <pre>{content}</pre>}</article>
+      <article className="theory-content" aria-live="polite">{error ? <p>{error}</p> : <div className="markdown-body" dangerouslySetInnerHTML={{ __html: marked.parse(content, { async: false }) as string }} />}</article>
     </div>
   </section>;
 }
