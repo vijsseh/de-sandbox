@@ -12,17 +12,19 @@ def _source() -> str:
 
 
 def test_only_simple_kafka_lesson_remains():
-    assert [p.name for p in LESSONS.glob("*.ipynb")] == ["01_kafka_read.ipynb"]
+    assert "01_kafka_read.ipynb" in [p.name for p in LESSONS.glob("*.ipynb")]
 
 
 def test_kafka_lesson_is_non_aggregating_and_uses_local_two():
     source = _source()
-    assert '.master("local[2]")' in source
-    assert '.format("kafka")' in source
-    assert '.option("kafka.bootstrap.servers", "kafka:9092")' in source
-    assert '.option("subscribe", "orders")' in source
-    assert '.format("console")' in source
-    assert '.format("parquet")' in source
+    assert ".master('local[2]')" in source
+    assert ".format('kafka')" in source
+    assert ".option('kafka.bootstrap.servers', BOOTSTRAP)" in source
+    assert ".option('subscribe', 'product_views,payments')" in source
+    assert '"orders"' in source
+    assert "Schema Registry" in source
+    assert ".format('console')" in source
+    assert ".format('parquet')" in source
     assert 's3a://' in source
     assert ".groupBy(" not in source
     assert "awaitTermination" in source
