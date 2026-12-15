@@ -143,6 +143,18 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.9.0
+    container_name: de-schema-registry
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:9092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    networks:
+      - student-network
+    depends_on:
+      - kafka
+
   kafka-producer:
     build:
       context: ./images/producer
@@ -162,15 +174,15 @@ services:
         max-file: "3"
 
     environment:
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      KAFKA_TOPIC: orders
-      PRODUCER_INTERVAL: "1"
+      KAFKA_BROKERS: kafka:9092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
 
     networks:
       - student-network
 
     depends_on:
       - kafka
+      - schema-registry
   kafka:
     image: apache/kafka:4.1.2
     container_name: de-kafka
