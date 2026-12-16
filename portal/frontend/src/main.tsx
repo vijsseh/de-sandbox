@@ -28,6 +28,15 @@ function ServiceIcon({ name }: { name: string }) {
   return <span className={`service-icon service-icon-${classes[name]}`} aria-hidden="true">{icons[name]}</span>;
 }
 
+function apiError(response: Response, data: any, registration = false) {
+  if (response.status === 409) return "Этот логин уже занят. Выберите другой.";
+  if (response.status === 422) return registration
+    ? "Логин: 3–32 символа, латинские буквы, цифры, точка и подчёркивание; первый символ — буква."
+    : "Проверьте введённые данные.";
+  if (typeof data?.detail === "string") return data.detail;
+  return "Не удалось выполнить операцию. Попробуйте ещё раз.";
+}
+
 function App() {
   const [token] = useState(() => location.pathname.startsWith("/invite/") ? location.pathname.split("/")[2] : "");
   const [username, setUsername] = useState("");
@@ -60,7 +69,7 @@ function App() {
       window.location.replace("/");
       return;
     }
-    setMessage(data.detail || "Ошибка регистрации");
+    setMessage(apiError(response, data, true));
   }
   async function upload() {
     if (!file) return;
@@ -84,7 +93,7 @@ function App() {
     setLoggedIn(true); setMessage("");
     const me = await fetch("/api/me", { credentials: "include" }); setProfile(await me.json());
   }
-  if (token) return <main className="auth-shell"><section className="auth-card"><div className="auth-brand"><span className="logo">DE</span><span>DATA ENGINEERING LAB</span></div><p className="auth-kicker">INVITATION</p><h1>Создай аккаунт</h1><p className="auth-subtitle">Твой доступ к Jupyter, Airflow и Kafka начинается здесь.</p><form onSubmit={register} className="auth-form"><label>Логин<input placeholder="например, studentone" value={username} onChange={e => setUsername(e.target.value)} required /></label><label>Пароль<input placeholder="Минимум 12 символов" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={12} required /></label><button type="submit">Создать аккаунт <span>→</span></button></form>{message && <p className="auth-message">{message}</p>}</section></main>;
+  if (token) return <main className="auth-shell"><section className="auth-card"><div className="auth-brand"><span className="logo">DE</span><span>DATA ENGINEERING LAB</span></div><p className="auth-kicker">INVITATION</p><h1>Создай аккаунт</h1><p className="auth-subtitle">Твой доступ к Jupyter, Airflow и Kafka начинается здесь.</p><form onSubmit={register} className="auth-form"><label>Логин<input placeholder="например, Student.One_1" value={username} onChange={e => setUsername(e.target.value)} pattern="[A-Za-z][A-Za-z0-9._]{2,31}" title="3–32 символа: латинские буквы, цифры, точка и подчёркивание; первый символ — буква" required /></label><label>Пароль<input placeholder="Минимум 12 символов" type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={12} required /></label><button type="submit">Создать аккаунт <span>→</span></button></form>{message && <p className="auth-message" role="alert">{message}</p>}</section></main>;
   if (!loggedIn) return <main className="auth-shell"><section className="auth-card"><div className="auth-brand"><span className="logo">DE</span><span>DATA ENGINEERING LAB</span></div><p className="auth-kicker">STUDENT PORTAL</p><h1>С возвращением</h1><p className="auth-subtitle">Войди, чтобы продолжить работу в своём workspace.</p><form onSubmit={login} className="auth-form"><label>Логин<input placeholder="Твой логин" value={loginUser} onChange={e => setLoginUser(e.target.value)} required /></label><label>Пароль<input placeholder="Твой пароль" type="password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required /></label><button type="submit">Войти в workspace <span>→</span></button></form>{message && <p className="auth-message">{message}</p>}<p className="auth-footnote">Используй данные, полученные по invite-ссылке.</p></section></main>;
   const activeLink = links.find(([name]) => name === activeService) || links[0];
   const activeUrl = activeService === "Spark UI"

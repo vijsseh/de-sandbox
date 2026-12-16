@@ -7,7 +7,7 @@ import requests
 
 
 def database_name(username):
-    if not re.fullmatch(r'[a-z][a-z0-9]{0,31}', username):
+    if not re.fullmatch(r'[A-Za-z][A-Za-z0-9._]{2,31}', username):
         raise ValueError('Invalid ClickHouse student username')
     return 'student_' + username
 
