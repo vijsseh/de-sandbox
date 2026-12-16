@@ -61,7 +61,7 @@ class InviteResponse(BaseModel):
 
 
 class RegistrationRequest(BaseModel):
-    username: str = Field(pattern=r"^[a-z][a-z0-9]{2,31}$")
+    username: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9._]{2,31}$")
     password: str = Field(min_length=12, max_length=128)
 
 

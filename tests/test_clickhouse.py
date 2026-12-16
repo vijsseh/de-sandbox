@@ -64,7 +64,8 @@ class ClickHouseTests(unittest.TestCase):
 
     def test_database_name_is_safe_and_personal(self):
         self.assertEqual(module.database_name('alice'), 'student_alice')
-        for username in ('', 'alice;DROP DATABASE default', '../bob', 'a`b'):
+        self.assertEqual(module.database_name('Student_01.test'), 'student_Student_01.test')
+        for username in ('', 'ab', 'alice;DROP DATABASE default', '../bob', 'a`b', 'русский'):
             with self.assertRaises(ValueError):
                 module.database_name(username)
 
