@@ -176,6 +176,7 @@ services:
     environment:
       KAFKA_BROKERS: kafka:9092
       SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      PRODUCER_RATE: ${PRODUCER_RATE:-10}
 
     networks:
       - student-network
@@ -203,6 +204,11 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # 50 MiB retention for each topic partition. Topics are single-partition
+      # by default, so the effective default topic limit is 50 MiB.
+      KAFKA_LOG_RETENTION_BYTES: 52428800
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 60000
+      KAFKA_NUM_PARTITIONS: 1
 
     volumes:
       - kafka_data:/var/lib/kafka/data

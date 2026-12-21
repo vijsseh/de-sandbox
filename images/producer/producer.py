@@ -29,7 +29,7 @@ def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--bootstrap-servers", default=os.getenv("KAFKA_BROKERS", "kafka:9092"))
     p.add_argument("--schema-registry", default=os.getenv("SCHEMA_REGISTRY_URL", "http://schema-registry:8081"))
-    p.add_argument("--rate", type=int, default=100)
+    p.add_argument("--rate", type=int, default=int(os.getenv("PRODUCER_RATE", "10")))
     p.add_argument("--seconds", type=int, default=None)
     p.add_argument("--seed", type=int, default=42)
     return p.parse_args()
