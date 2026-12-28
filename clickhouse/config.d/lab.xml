@@ -5,6 +5,26 @@
     <background_message_broker_schedule_pool_size>8</background_message_broker_schedule_pool_size>
     <background_distributed_schedule_pool_size>8</background_distributed_schedule_pool_size>
     <max_server_memory_usage>1610612736</max_server_memory_usage>
+    <!-- Keep diagnostic tables from filling the teaching volume. -->
+    <trace_log>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+    </trace_log>
+    <text_log>
+        <level>warning</level>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+    </text_log>
+    <metric_log>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+    </metric_log>
+    <asynchronous_metric_log>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+    </asynchronous_metric_log>
+    <part_log>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+    </part_log>
+    <query_views_log>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+    </query_views_log>
     <logger>
         <level>warning</level>
         <size>10M</size>
